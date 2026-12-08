@@ -1,4 +1,5 @@
-from datetime import datetime, timezone
+from datetime import datetime
+import threading
 import uuid
 from typing import Any, Dict, List, Optional
 from fastapi import HTTPException, status
@@ -11,6 +12,19 @@ from app.models.registration import Registration
 from app.models.user import User
 from app.models.workshop import Workshop
 from app.schemas.workshop import WorkshopCreate, WorkshopReview, WorkshopUpdate
+
+
+registration_lock = threading.Lock()
+
+
+def lock_workshop(db: Session, workshop_id: int) -> Optional[Workshop]:
+    return (
+        db.query(Workshop)
+        .filter(Workshop.workshop_id == workshop_id)
+        .populate_existing()
+        .with_for_update()
+        .first()
+    )
 
 
 def get_workshop_stats(db: Session, workshop: Workshop) -> Dict[str, Any]:
@@ -43,8 +57,7 @@ def get_workshop_stats(db: Session, workshop: Workshop) -> Dict[str, Any]:
     )
     is_full = confirmed_count >= workshop.quota
 
-    # BR-15 Check if registration is currently open (hỗ trợ cả Local Time và UTC)
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    now = get_now()
 
     # Xác định workshop có thực sự đã kết thúc (end_at đã qua, bất kể status DB)
     is_ended = now >= workshop.end_at
@@ -128,7 +141,7 @@ def create_workshop(
         registration_close_at=workshop_in.registration_close_at,
     )
 
-    checkin_code = f"WS-CHECKIN-{uuid.uuid4().hex[:8].upper()}"
+    checkin_code = f"WS-CHECKIN-{uuid.uuid4().hex.upper()}"
 
     workshop = Workshop(
         organizer_id=organizer_id,
@@ -170,6 +183,9 @@ def update_workshop(
     actor: User,
     ip_address: Optional[str] = None,
 ) -> Workshop:
+    workshop = lock_workshop(db, workshop.workshop_id)
+    if workshop is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workshop không tồn tại.")
     if workshop.status not in ["draft", "published"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -206,8 +222,15 @@ def update_workshop(
     # BR-12: Thay đổi Quota sau công bố
     if update_in.quota is not None and update_in.quota != workshop.quota:
         old_quota = workshop.quota
-        stats = get_workshop_stats(db, workshop)
-        confirmed_count = stats["confirmed_count"]
+        confirmed_count = len(
+            db.query(Registration.registration_id)
+            .filter(
+                Registration.workshop_id == workshop.workshop_id,
+                Registration.status.in_(["confirmed", "attended"]),
+            )
+            .with_for_update()
+            .all()
+        )
 
         if update_in.quota < confirmed_count:
             raise HTTPException(
@@ -232,7 +255,7 @@ def update_workshop(
         setattr(workshop, "quota", update_in.quota)
 
         if added_slots > 0:
-            promote_waitlist_entries(db, getattr(workshop, "workshop_id"), added_slots, getattr(actor, "user_id"), ip_address)
+            promote_waitlist_entries(db, workshop.workshop_id, added_slots, actor.user_id, ip_address)
 
     if "quota" in update_dict:
         del update_dict["quota"]  # Đã xử lý ở trên
@@ -240,9 +263,6 @@ def update_workshop(
     # Cập nhật các trường được set (kể cả None)
     for key, value in update_dict.items():
         setattr(workshop, key, value)
-
-    db.commit()
-    db.refresh(workshop)
 
     # BR-10: Ghi Audit Log
     new_data = {
@@ -262,6 +282,7 @@ def update_workshop(
         ip_address=ip_address,
     )
     db.commit()
+    db.refresh(workshop)
     return workshop
 
 
@@ -311,15 +332,14 @@ def review_workshop(
         )
 
     old_status = str(workshop.status)
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-
     if review_in.action == "approve":
-        # BR-06: Phê duyệt -> Chuyển published, đồng thời gán registration_open_at = thời điểm hiện tại
+        # MySQL DATETIME lưu đến giây. Làm tròn xuống để cổng mở ngay khi duyệt.
+        registration_open_at = get_now().replace(microsecond=0)
         setattr(workshop, "status", "published")
-        setattr(workshop, "registration_open_at", now)
+        setattr(workshop, "registration_open_at", registration_open_at)
         setattr(workshop, "rejection_reason", None)
         action_name = "APPROVE_WORKSHOP"
-        new_val = {"status": "published", "registration_open_at": str(now)}
+        new_val = {"status": "published", "registration_open_at": str(registration_open_at)}
     else:
         # Từ chối -> Chuyển về draft kèm lý do từ chối
         if not review_in.rejection_reason:
@@ -356,6 +376,9 @@ def cancel_workshop(
     actor: User,
     ip_address: Optional[str] = None,
 ) -> Workshop:
+    workshop = lock_workshop(db, workshop.workshop_id)
+    if workshop is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workshop không tồn tại.")
     if workshop.status in ["cancelled", "completed"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -367,13 +390,14 @@ def cancel_workshop(
     setattr(workshop, "cancel_reason", cancel_reason)
 
     # BR-13 Cascading: Hủy toàn bộ đăng ký liên quan còn hiệu lực (registered, confirmed, waitlist, attended)
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    now = get_now()
     registrations = (
         db.query(Registration)
         .filter(
             Registration.workshop_id == workshop.workshop_id,
             Registration.status.in_(["registered", "confirmed", "waitlist", "attended"]),
         )
+        .with_for_update()
         .all()
     )
 
@@ -420,78 +444,44 @@ def promote_waitlist_entries(
     """
     BR-03: Tự động đôn hàng đợi Waitlist (FIFO) khi có chỗ trống.
     Ưu tiên lượt đăng ký có waitlist_position nhỏ nhất (hoặc registered_at sớm nhất).
-    Không đôn nếu workshop đã kết thúc, bị hủy, hoặc đã completed.
+    Gọi trong giao dịch đã khóa workshop. Caller chịu trách nhiệm commit.
     """
     if available_slots <= 0:
         return []
 
-    # Guard: không đôn nếu workshop không còn hoạt động
     workshop = db.query(Workshop).filter(Workshop.workshop_id == workshop_id).first()
-    if not workshop:
-        return []
-
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-    if workshop.status not in ("published",) or now >= workshop.end_at:
+    now = get_now()
+    if not workshop or workshop.status != "published" or now >= workshop.end_at:
         # Workshop đã kết thúc, hủy, hoặc completed — không đôn waitlist
         return []
 
-    # Lấy danh sách Waitlist xếp theo thứ tự FIFO kèm khóa dòng
-    waitlist_candidates = (
+    waitlist = (
         db.query(Registration)
         .filter(
             Registration.workshop_id == workshop_id,
             Registration.status == "waitlist",
         )
-        .order_by(Registration.waitlist_position.asc(), Registration.registered_at.asc())
-        .with_for_update()  # Row Lock — ngăn concurrent promote cùng waitlist
-        .limit(available_slots)
+        .order_by(Registration.waitlist_position.asc(), Registration.registered_at.asc(), Registration.registration_id.asc())
+        .with_for_update()
         .all()
     )
 
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-    promoted = []
-
-    for reg in waitlist_candidates:
+    promoted = waitlist[:available_slots]
+    for reg in promoted:
         old_pos = reg.waitlist_position
         setattr(reg, "status", "confirmed")
         setattr(reg, "confirmed_at", now)
         setattr(reg, "waitlist_position", None)
-        promoted.append(reg)
-
-        # BR-10: Ghi vết đôn waitlist
-        try:
-            log_audit_action(
-                db=db,
-                actor_id=actor_id,
-                action="AUTO_PROMOTE_WAITLIST",
-                target_entity="Registrations",
-                target_id=getattr(reg, "registration_id", None),
-                old_value={"status": "waitlist", "waitlist_position": old_pos},
-                new_value={"status": "confirmed", "confirmed_at": str(now)},
-                ip_address=ip_address,
-            )
-        except Exception:
-            pass
-
-    # Đánh lại số thứ tự waitlist_position cho những người còn lại trong Waitlist
-    remaining_waitlist = (
-        db.query(Registration)
-        .filter(
-            Registration.workshop_id == workshop_id,
-            Registration.status == "waitlist",
+        log_audit_action(
+            db=db,
+            actor_id=actor_id,
+            action="AUTO_PROMOTE_WAITLIST",
+            target_entity="Registrations",
+            target_id=reg.registration_id,
+            old_value={"status": "waitlist", "waitlist_position": old_pos},
+            new_value={"status": "confirmed", "confirmed_at": str(now)},
+            ip_address=ip_address,
         )
-        .with_for_update()
-        .order_by(Registration.waitlist_position.asc(), Registration.registered_at.asc())
-        .all()
-    )
-
-    for idx, rem_reg in enumerate(remaining_waitlist, start=1):
+    for idx, rem_reg in enumerate(waitlist[available_slots:], start=1):
         setattr(rem_reg, "waitlist_position", idx)
-
-    try:
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
-
     return promoted

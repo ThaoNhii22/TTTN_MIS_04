@@ -1,9 +1,53 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatErrorMessage } from '../utils/errorHandler';
+import { useAuth } from './AuthContext';
+import { NotificationsContext } from './NotificationsContext';
 import ToastContext from './ToastContext';
 
+const notificationLimit = 50;
+const emptyHistory = [];
+
+function readHistory(key) {
+  if (!key) return emptyHistory;
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(key));
+    return Array.isArray(stored) ? stored.slice(0, notificationLimit) : emptyHistory;
+  } catch {
+    return emptyHistory;
+  }
+}
+
 export function ToastProvider({ children }) {
+  const { user, isAuthenticated } = useAuth();
+  const historyKey = isAuthenticated && user?.user_id != null ? `workshop-notifications:${user.user_id}` : null;
   const [toasts, setToasts] = useState([]);
+  const [histories, setHistories] = useState({});
+  const storedHistory = useMemo(() => readHistory(historyKey), [historyKey]);
+  const notifications = histories[historyKey] ?? storedHistory;
+
+  useEffect(() => {
+    try {
+      for (const [key, history] of Object.entries(histories)) {
+        sessionStorage.setItem(key, JSON.stringify(history));
+      }
+    } catch {
+      // The notice list remains available while browser storage is unavailable.
+    }
+  }, [histories]);
+
+  const updateHistory = useCallback((update) => {
+    if (!historyKey) return;
+    setHistories((previous) => ({
+      ...previous,
+      [historyKey]: update(previous[historyKey] ?? storedHistory),
+    }));
+  }, [historyKey, storedHistory]);
+
+  const markRead = (id) => {
+    updateHistory((previous) => previous.map((notice) => (
+      id == null || notice.id === id ? { ...notice, read: true } : notice
+    )));
+  };
 
   const dismissToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -15,6 +59,9 @@ export function ToastProvider({ children }) {
       const newToast = { id, type, title, message, duration };
 
       setToasts((prev) => [...prev, newToast]);
+      if (typeof message === 'string' && message.trim()) {
+        updateHistory((previous) => [{ id, type, title, message, read: false }, ...previous].slice(0, notificationLimit));
+      }
 
       if (duration > 0) {
         setTimeout(() => {
@@ -24,7 +71,7 @@ export function ToastProvider({ children }) {
 
       return id;
     },
-    [dismissToast]
+    [dismissToast, updateHistory]
   );
 
   const toastMethods = useMemo(
@@ -49,7 +96,9 @@ export function ToastProvider({ children }) {
 
   return (
     <ToastContext.Provider value={toastMethods}>
-      {children}
+      <NotificationsContext.Provider value={{ notifications, markRead }}>
+        {children}
+      </NotificationsContext.Provider>
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </ToastContext.Provider>
   );

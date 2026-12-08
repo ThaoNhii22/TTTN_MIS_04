@@ -85,6 +85,57 @@ class TestAuthAndUsers:
 
 
 class TestWorkshopLifecycleAndBR:
+    def test_workshop_times_round_trip_as_utc(self):
+        headers = auth_headers(get_auth_token("organizer@workshop.edu.vn", "Organizer@123"))
+        created = client.post("/api/v1/workshops", headers=headers, json={
+            "title": "Workshop UTC round trip",
+            "start_at": "2035-06-01T09:00:00+07:00",
+            "end_at": "2035-06-01T04:00:00Z",
+            "registration_close_at": "2035-06-01T08:00:00+07:00",
+            "quota": 10,
+            "checkin_start_at": "2035-06-01T01:30:00",
+            "checkin_end_at": "2035-06-01T10:00:00+07:00",
+        })
+        assert created.status_code == 201, created.text
+        data = created.json()
+        assert data["start_at"] == "2035-06-01T02:00:00Z"
+        assert data["registration_close_at"] == "2035-06-01T01:00:00Z"
+        assert data["checkin_start_at"] == "2035-06-01T01:30:00Z"
+        assert data["checkin_end_at"] == "2035-06-01T03:00:00Z"
+
+        path = f"/api/v1/workshops/{data['workshop_id']}"
+        updated = client.put(path, headers=headers, json={"end_at": "2035-06-01T12:00:00+07:00"})
+        assert updated.status_code == 200, updated.text
+        assert updated.json()["end_at"] == "2035-06-01T05:00:00Z"
+        detail = client.get(path, headers=headers)
+        assert detail.json()["end_at"] == "2035-06-01T05:00:00Z"
+
+    def test_checkin_code_only_visible_to_active_managers(self):
+        admin = auth_headers(get_auth_token("admin@workshop.edu.vn", "Admin@123"))
+        organizer = auth_headers(get_auth_token("organizer@workshop.edu.vn", "Organizer@123"))
+        unrelated = auth_headers(get_auth_token("organizer2@workshop.edu.vn", "Organizer@123"))
+        participant = auth_headers(get_auth_token("user@workshop.edu.vn"))
+        managed = client.get("/api/v1/workshops", headers=organizer, params={
+            "status": "published", "my_organized": True,
+        })
+        assert managed.status_code == 200, managed.text
+        workshop = managed.json()[0]
+        code = workshop["checkin_code"]
+        assert code
+        workshop_id = workshop["workshop_id"]
+
+        for headers, expected in (({}, None), (participant, None), (unrelated, None),
+                                  (organizer, code), (admin, code)):
+            listing = client.get("/api/v1/workshops", headers=headers)
+            assert listing.status_code == 200, listing.text
+            item = next(item for item in listing.json() if item["workshop_id"] == workshop_id)
+            assert item.get("checkin_code") == expected
+            detail = client.get(f"/api/v1/workshops/{workshop_id}", headers=headers)
+            assert detail.status_code == 200, detail.text
+            assert detail.json().get("checkin_code") == expected
+            assert "no-store" in listing.headers["cache-control"]
+            assert "no-store" in detail.headers["cache-control"]
+
     def test_uc03_create_workshop_draft_br07(self):
         org_token = get_auth_token("organizer@workshop.edu.vn", "Organizer@123")
         now = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -230,6 +281,62 @@ class TestRegistrationWaitlistAndCheckin:
 
 
 class TestDashboardAndAuditLogs:
+    def test_workshop_reports_show_completed_events_and_respect_ownership(self):
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        with SessionLocal() as db:
+            owner = db.query(User).filter_by(email="organizer@workshop.edu.vn").one()
+            other_owner = db.query(User).filter_by(email="organizer2@workshop.edu.vn").one()
+            people = db.query(User).filter_by(role="participant").order_by(User.user_id).limit(5).all()
+
+            def make_workshop(organizer, status, end):
+                workshop = Workshop(title=f"Dashboard report {status}", organizer_id=organizer.user_id, quota=15,
+                                    status=status, start_at=end - timedelta(hours=2), end_at=end,
+                                    checkin_start_at=end - timedelta(hours=2), checkin_end_at=end)
+                db.add(workshop)
+                db.flush()
+                return workshop.workshop_id
+
+            ended = now - timedelta(days=1)
+            own_id = make_workshop(owner, "published", ended)
+            empty_id = make_workshop(owner, "completed", ended)
+            other_id = make_workshop(other_owner, "completed", ended)
+            upcoming_id = make_workshop(owner, "published", now + timedelta(days=1))
+            cancelled_id = make_workshop(owner, "cancelled", ended)
+            for person, state, rating in zip(people, ("attended", "attended", "confirmed", "waitlist", "cancelled"),
+                                             (5, 4, None, None, None)):
+                registration = Registration(workshop_id=own_id, user_id=person.user_id, status=state)
+                db.add(registration)
+                if rating is not None:
+                    db.flush()
+                    db.add(Survey(registration_id=registration.registration_id, rating=rating, answers={}))
+            db.commit()
+
+        url = "/api/v1/dashboard/stats"
+        organizer = auth_headers(get_auth_token("organizer@workshop.edu.vn", "Organizer@123"))
+        organizer_response = client.get(url, headers=organizer)
+        assert organizer_response.status_code == 200, organizer_response.text
+        reports = {item["workshop_id"]: item for item in organizer_response.json()["workshop_reports"]}
+        assert {other_id, upcoming_id, cancelled_id}.isdisjoint(reports)
+        report = reports[own_id]
+        assert report["registration_count"] == 5
+        assert report["confirmed_count"] == 3
+        assert report["attended_count"] == 2
+        assert report["absent_count"] == 1
+        assert report["absence_rate"] == 33.33
+        assert report["survey_count"] == 2
+        assert report["average_rating"] == 4.5
+        assert report["rating_distribution"] == {"1": 0, "2": 0, "3": 0, "4": 1, "5": 1}
+        assert reports[empty_id]["registration_count"] == 0
+        assert reports[empty_id]["absence_rate"] is None
+        assert reports[empty_id]["average_rating"] is None
+
+        admin = auth_headers(get_auth_token("admin@workshop.edu.vn", "Admin@123"))
+        admin_response = client.get(url, headers=admin)
+        assert admin_response.status_code == 200, admin_response.text
+        assert other_id in {item["workshop_id"] for item in admin_response.json()["workshop_reports"]}
+        participant = auth_headers(get_auth_token("user@workshop.edu.vn"))
+        assert client.get(url, headers=participant).status_code == 403
+
     def test_uc18_uc19_dashboard_stats(self):
         admin_token = get_auth_token("admin@workshop.edu.vn", "Admin@123")
         res = client.get("/api/v1/dashboard/stats", headers=auth_headers(admin_token))

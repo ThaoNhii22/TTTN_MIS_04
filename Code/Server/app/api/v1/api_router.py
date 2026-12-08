@@ -1,4 +1,5 @@
 from fastapi import APIRouter
+from app.api.v1.assistant import router as assistant_router
 
 from app.api.v1.attendance import router as attendance_router
 from app.api.v1.audit_logs import router as audit_logs_router
@@ -10,6 +11,7 @@ from app.api.v1.users import router as users_router
 from app.api.v1.workshops import router as workshops_router
 
 api_router = APIRouter()
+api_router.include_router(assistant_router)
 
 api_router.include_router(auth_router)
 api_router.include_router(users_router)

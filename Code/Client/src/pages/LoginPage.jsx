@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import AlertBanner from '../components/AlertBanner';
+import ChristmasOrnament from '../components/ChristmasOrnament';
+import PasswordField from '../components/ui/PasswordField';
+import { ChristmasGiftSleigh } from '../components/ChristmasSleigh';
 import { useAuth } from '../context/AuthContext';
 import { formatErrorMessage } from '../utils/errorHandler';
 
@@ -40,11 +43,35 @@ function LoginPage() {
 
   return (
     <main className="login-page">
+      <div className="login-snow" aria-hidden="true">
+        <span>❄</span><span>❅</span><span>❄</span><span>❅</span>
+      </div>
+      <div className="login-page__flight-path" aria-hidden="true">
+        <div className="login-page__flight">
+          <ChristmasGiftSleigh className="login-page__sleigh" />
+        </div>
+      </div>
       <div className="login-card">
+        <svg className="login-card__lights" aria-hidden="true" focusable="false">
+          <rect className="login-card__wire" />
+          <rect className="login-card__bulbs login-card__bulbs--gold" pathLength="120" />
+          <rect className="login-card__bulbs login-card__bulbs--rose" pathLength="120" />
+          <rect className="login-card__bulbs login-card__bulbs--green" pathLength="120" />
+        </svg>
         <div className="login-card__header">
-          <div className="login-card__logo">W</div>
+          <div className="login-card__festive-logo">
+            <div className="login-card__logo">
+              W
+              <svg className="login-card__santa-hat" viewBox="0 0 40 35" aria-hidden="true" focusable="false">
+                <path d="M6 25c1-9 4-16 11-19 7-3 13 0 17 7l-5 4c-2-3-5-4-7-3 3 4 4 7 4 11Z" fill="#c73754" stroke="#97243d" strokeWidth="1.4" strokeLinejoin="round" />
+                <path d="M8 23c5-2 12-2 18 0 3 1 4 5 1 7-6-1-13-1-20 0-3-2-2-6 1-7Z" fill="#fff8e8" stroke="#ead7c3" strokeWidth="1.2" />
+                <circle cx="33" cy="15" r="4.2" fill="#fff8e8" stroke="#ead7c3" strokeWidth="1.2" />
+              </svg>
+            </div>
+            <ChristmasOrnament name="candy" label="Lắc kẹo Giáng Sinh" />
+          </div>
 
-          <h1>Đăng nhập Hệ thống</h1>
+          <h1>Đăng nhập</h1>
 
           <p>
             Hệ thống Quản lý Workshop Nội bộ
@@ -75,17 +102,15 @@ function LoginPage() {
             />
           </div>
 
-          <div className="form-group">
-            <label htmlFor="password">Mật khẩu</label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="••••••••"
-              required
-            />
-          </div>
+          <PasswordField
+            id="password"
+            label="Mật khẩu"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="••••••••"
+            autoComplete="current-password"
+            required
+          />
 
           <button className="login-button" type="submit" disabled={loading}>
             {loading ? (
@@ -98,7 +123,7 @@ function LoginPage() {
           </button>
         </form>
 
-        <div style={{ marginTop: '24px', padding: '12px', background: '#fdf7f4', borderRadius: '8px', border: '1px solid #ebdcd5', fontSize: '12px', color: '#7a5b50', lineHeight: '1.5' }}>
+        <div style={{ marginTop: '24px', padding: '12px', background: 'var(--surface-soft)', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '12px', color: 'var(--muted)', lineHeight: '1.5' }}>
           <strong>Tài khoản thử nghiệm mẫu:</strong>
           <ul style={{ margin: '6px 0 0', paddingLeft: '18px' }}>
             <li>Admin: <code>admin@workshop.edu.vn</code> | Pass: <code>Admin@123</code></li>

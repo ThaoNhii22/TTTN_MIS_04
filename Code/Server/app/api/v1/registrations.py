@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_client_ip, get_current_user, require_roles, verify_workshop_organizer_or_admin
+from app.core.datetime_utils import to_utc
 from app.models.registration import Registration
 from app.models.user import User
 from app.models.workshop import Workshop
@@ -32,12 +33,12 @@ def format_registration_response(reg: Registration, db: Optional[Session] = None
         "user_id": reg.user_id,
         "status": reg.status,
         "waitlist_position": reg.waitlist_position,
-        "registered_at": reg.registered_at,
-        "cancelled_at": reg.cancelled_at,
+        "registered_at": to_utc(reg.registered_at),
+        "cancelled_at": to_utc(reg.cancelled_at),
         "cancel_reason": reg.cancel_reason,
-        "confirmed_at": reg.confirmed_at,
+        "confirmed_at": to_utc(reg.confirmed_at),
         "workshop_title": workshop.title if workshop else None,
-        "workshop_start_at": workshop.start_at if workshop else None,
+        "workshop_start_at": to_utc(workshop.start_at) if workshop else None,
         "workshop_location": workshop.location if workshop else None,
         "user_name": user.full_name if user else None,
         "user_email": user.email if user else None,

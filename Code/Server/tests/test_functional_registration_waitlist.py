@@ -191,6 +191,35 @@ class TestFunctionalCancellation:
 class TestFunctionalAutoPromotion:
     """3. Kiểm thử chức năng Auto-Promotion"""
 
+    def test_promotion_failure_rolls_back_cancellation(self, tokens, monkeypatch):
+        from app.services import registration_service
+
+        workshop_id = create_test_workshop(quota=1, hours_until_start=50)
+        first = client.post("/api/v1/registrations", headers=auth_header(tokens["participant_1"]),
+                            json={"workshop_id": workshop_id, "accept_waitlist": True})
+        second = client.post("/api/v1/registrations", headers=auth_header(tokens["participant_2"]),
+                             json={"workshop_id": workshop_id, "accept_waitlist": True})
+        assert first.status_code == 201, first.text
+        assert second.status_code == 201, second.text
+        confirmed_id = first.json()["registration_id"]
+        waitlist_id = second.json()["registration_id"]
+        promote = registration_service.promote_waitlist_entries
+
+        def fail_after_promotion(*args, **kwargs):
+            assert promote(*args, **kwargs)
+            raise RuntimeError("promotion failed")
+
+        monkeypatch.setattr(registration_service, "promote_waitlist_entries", fail_after_promotion)
+        with pytest.raises(RuntimeError, match="promotion failed"):
+            client.post(f"/api/v1/registrations/{confirmed_id}/cancel",
+                        headers=auth_header(tokens["participant_1"]), json={"cancel_reason": "Không thể tham gia"})
+
+        with SessionLocal() as db:
+            assert db.get(Registration, confirmed_id).status == "confirmed"
+            waitlisted = db.get(Registration, waitlist_id)
+            assert waitlisted.status == "waitlist"
+            assert waitlisted.waitlist_position == 1
+
     def test_auto_promote_on_confirmed_user_cancellation(self, tokens):
         # Workshop quota = 1.
         # User 1 confirmed, User 2 waitlist #1, User 3 waitlist #2

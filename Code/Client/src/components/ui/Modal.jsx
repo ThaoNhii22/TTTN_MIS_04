@@ -18,6 +18,7 @@ function Modal({
   size = 'md', // 'sm' | 'md' | 'lg' | 'xl'
   closeOnBackdrop = true,
   showCloseButton = true,
+  className = '',
 }) {
   useEffect(() => {
     if (!isOpen) return;
@@ -54,7 +55,7 @@ function Modal({
       aria-modal="true"
       aria-labelledby={title ? 'modal-dialog-title' : undefined}
     >
-      <div className={`modal-window-box modal-window-box--${size}`}>
+      <div className={`modal-window-box modal-window-box--${size} ${className}`.trim()}>
         {(title || showCloseButton) && (
           <div className="modal-header-bar">
             <div>

@@ -40,7 +40,7 @@ function ForbiddenPage({ requiredRoles = [] }) {
             Vai trò của bạn: <span className="role-badge role-badge--participant">{getRoleName(role)}</span>
           </p>
           {requiredRoles.length > 0 && (
-            <p style={{ marginTop: '8px', fontSize: '12px', color: '#886255' }}>
+            <p style={{ marginTop: '8px', fontSize: '12px', color: 'var(--muted)' }}>
               Yêu cầu quyền: {requiredRoles.map((r) => getRoleName(r)).join(' hoặc ')}
             </p>
           )}

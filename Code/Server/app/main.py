@@ -25,11 +25,7 @@ import app.models
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Khởi tạo bảng CSDL nếu chưa tồn tại
-    try:
-        Base.metadata.create_all(bind=engine)
-        print("Kết nối Database thành công và đã đồng bộ các bảng CSDL.")
-    except Exception as e:
-        print(f"Cảnh báo kết nối Database: {e}")
+    Base.metadata.create_all(bind=engine)
     yield
 
 

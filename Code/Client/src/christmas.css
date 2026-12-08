@@ -1,0 +1,1430 @@
+:root {
+  --ink: #34232a;
+  --muted: #684e58;
+  --subtle: #735b64;
+  --ice: #fcf5f5;
+  --surface-soft: #fff9f8;
+  --surface-muted: #faedee;
+  --border: #ead6d9;
+  --border-strong: #d7aeba;
+  --wine-dark: #411321;
+  --wine: #752540;
+  --wine-light: #f2dce3;
+  --berry: #a12944;
+  --berry-hover: #812138;
+  --berry-soft: #faebee;
+  --berry-border: #e8b8c4;
+  --gold: #efcc8a;
+  --gold-ink: #76551e;
+  --gold-soft: #fcf3db;
+  --festive-rose-card: linear-gradient(122deg, #fff8f2, #fae5ec);
+  --festive-gold-card: linear-gradient(130deg, #fffaf0, #f9e9cc);
+  --aurora-rgb: 78, 23, 47;
+  --berry-rgb: 161, 41, 68;
+  --holiday-image: url('./assets/christmas-evergreen.webp');
+}
+
+.app-layout {
+  background: radial-gradient(ellipse at 100% 0, #f2dce5, transparent 50%), var(--ice);
+}
+
+.navbar {
+  --navbar-sleigh-width: 91px;
+  --navbar-sleigh-loop: 22s;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-height: 72px;
+  gap: 12px clamp(10px, 2vw, 26px);
+  padding-block-end: 47px;
+  color: #fff7f2;
+  border-bottom: 1px solid #732e48;
+  background:
+    radial-gradient(ellipse at 20% 0, #b0506660, transparent 63%),
+    linear-gradient(100deg, #3b101c, #672139e8 62%, #441323d9),
+    var(--holiday-image) right 40% / cover;
+  box-shadow: 0 8px 24px #41132131;
+}
+
+.navbar::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 4%, #e9bb74 37%, #fff0bc 52%, #e9bb74 67%, transparent 96%);
+  opacity: 0.64;
+}
+
+.navbar__brand,
+.navbar__menu,
+.navbar__user-section {
+  position: relative;
+  z-index: 1;
+}
+
+.navbar__snow,
+.navbar__sleigh-track {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.navbar__snow {
+  inset: 0;
+}
+
+.navbar__snow::before {
+  position: absolute;
+  inset: -92px 0 0;
+  content: '';
+  background-image:
+    radial-gradient(circle at 19px 13px, #fff9ee 1px, transparent 2px),
+    radial-gradient(circle at 62px 77px, #fff7e9 1.6px, transparent 2.6px),
+    radial-gradient(circle at 115px 36px, #fff 1.3px, transparent 2.3px),
+    radial-gradient(circle at 158px 55px, #ffe2ac 1.2px, transparent 2.2px);
+  background-size: 184px 92px;
+  opacity: .48;
+}
+
+.navbar__sleigh-track {
+  inset: auto clamp(16px, 3vw, 40px) 4px;
+  height: 39px;
+  border-top: 1px solid #efcc8a38;
+  background: radial-gradient(ellipse at center bottom, #f3bd703d, transparent 74%);
+}
+
+.navbar__sleigh-carrier {
+  transform: translateX(calc(100% - var(--navbar-sleigh-width)));
+}
+
+.navbar__sleigh {
+  display: block;
+  width: var(--navbar-sleigh-width);
+  height: auto;
+  margin-top: 2px;
+  filter: drop-shadow(0 1px 3px #310d1c80);
+}
+
+.navbar__brand a {
+  position: relative;
+  padding-block: 4px 7px;
+  display: inline-flex;
+  align-items: center;
+  font: 700 clamp(1.02rem, 3.1vw, 1.48rem) / 1.12 var(--font-display);
+  letter-spacing: -.018em;
+  color: #fffaf1;
+  white-space: nowrap;
+}
+
+.navbar__brand a span {
+  color: #ffda94;
+  font-style: italic;
+  text-shadow: 0 0 10px #ffd39450;
+}
+
+.navbar__brand a::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 5px;
+  background:
+    radial-gradient(circle, #ffe9aa 1.4px, transparent 2px) left center / 24px 5px repeat-x,
+    radial-gradient(circle, #ef94a2 1.4px, transparent 2px) 12px center / 24px 5px repeat-x,
+    linear-gradient(90deg, transparent, #dcb175 18% 82%, transparent) center / 100% 1px no-repeat;
+  pointer-events: none;
+}
+
+.navbar__menu {
+  justify-content: center;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 7px;
+}
+
+.navbar__link {
+  position: relative;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: #fff4ea;
+  font: 700 1rem / 1.35 var(--font-display);
+  white-space: nowrap;
+}
+
+.navbar__link::after {
+  position: absolute;
+  inset: auto 12px 3px;
+  height: 1px;
+  content: '';
+  background: #ffdd9d;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.navbar__link:hover,
+.navbar__link.active {
+  border-color: #ffdc9d54;
+  background: #ffdfa71a;
+  color: #fff3cf;
+}
+
+.navbar__link.active::after {
+  opacity: 1;
+}
+
+.navbar .navbar__user-section {
+  min-width: 0;
+  gap: 8px;
+  margin-inline-start: 0;
+}
+
+.navbar__profile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 9px;
+  border: 1px solid #efcc8a66;
+  border-radius: 13px;
+  color: #f7d69a;
+  background: #fff0c514;
+  text-decoration: none;
+}
+
+.navbar__profile:is(:hover, .active) {
+  border-color: #fbd28e;
+  background: #fff0c528;
+}
+
+.navbar__profile-icon {
+  width: 18px;
+  flex: none;
+}
+
+.navbar .navbar__user-info {
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.navbar__user-name {
+  max-width: min(25vw, 210px);
+  overflow: hidden;
+  color: #fff4ef;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.navbar .navbar__icon-button {
+  border-color: #ffffff45;
+  background: #ffffff13;
+  color: #fff3dc;
+}
+
+.navbar .navbar__icon-button:hover {
+  background: #ffffff2a;
+  color: #fff3dc;
+}
+
+.notification-bell__button {
+  position: relative;
+}
+
+.notification-bell__count {
+  position: absolute;
+  inset: -5px -5px auto auto;
+  display: grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding-inline: 3px;
+  border-radius: 999px;
+  color: #421c28;
+  background: #f5d396;
+  font-size: .65rem;
+  font-weight: 800;
+}
+
+.notification-bell__panel {
+  position: absolute;
+  z-index: 2;
+  inset: calc(100% + 8px) 0 auto auto;
+  width: min(340px, calc(100vw - 24px));
+  padding: 14px;
+  border: 1px solid var(--berry-border);
+  border-radius: 15px;
+  background: #fffaf6;
+  color: var(--ink);
+  box-shadow: 0 12px 24px #41132140;
+}
+
+.notification-bell__heading,
+.notification-bell__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.notification-bell__heading {
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+
+.notification-bell__heading h2 {
+  margin: 0;
+  color: var(--wine-dark);
+  font-size: 1.25rem;
+}
+
+.notification-bell__panel button {
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--wine-dark);
+  background: var(--berry-soft);
+  font-size: .74rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.notification-bell__panel button[aria-pressed='true'] {
+  color: #fff9f4;
+  background: var(--wine);
+}
+
+.notification-bell__panel button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.notification-bell__panel button:focus-visible {
+  outline-color: var(--wine);
+}
+
+.notification-bell__empty,
+.notification-bell__list {
+  margin: 10px 0 0;
+  font-size: .82rem;
+}
+
+.notification-bell__list {
+  display: grid;
+  gap: 8px;
+  max-height: min(48vh, 340px);
+  overflow: auto;
+  padding: 0;
+  list-style: none;
+}
+
+.notification-bell__list li {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.notification-bell__list p {
+  margin: 4px 0;
+  color: var(--muted);
+}
+
+.checkin-toggle-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-width: 100%;
+  padding: 5px;
+  border: 1px solid #efcc8a66;
+  border-radius: 14px;
+  background: #35101c85;
+}
+
+.checkin-page__header .checkin-toggle-btn {
+  flex: 0 1 auto;
+  min-height: 40px;
+  padding: 8px 13px;
+  color: #fff1dc;
+}
+
+.checkin-page__header .checkin-toggle-btn:hover {
+  background: #ffdda92b;
+  color: #fff7ec;
+}
+
+.checkin-page__header .checkin-toggle-btn.active {
+  background: #f5dfb1;
+  color: #4d172b;
+}
+
+.checkin-page__header .checkin-toggle-btn:focus-visible {
+  outline: 2px solid #fff4dc;
+  outline-offset: 2px;
+}
+
+.profile-page {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.profile-page__details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 16px 20px;
+  margin: 24px 0 0;
+  padding: clamp(18px, 4vw, 32px);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--festive-rose-card);
+}
+
+.profile-page__details dt {
+  color: var(--muted);
+  font-size: .86rem;
+}
+
+.profile-page__details dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  font-weight: 750;
+}
+
+.profile-page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.profile-page__actions [aria-expanded='true'] {
+  border-color: var(--wine);
+  background: var(--wine-light);
+  color: var(--wine-dark);
+}
+
+.profile-page__form {
+  display: grid;
+  gap: 14px;
+  max-width: 520px;
+  margin-top: 16px;
+  padding: clamp(16px, 4vw, 28px);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface-soft);
+}
+
+.profile-page__form .profile-page__actions {
+  margin: 0;
+}
+
+.profile-page__form small {
+  color: var(--muted);
+}
+
+.login-page {
+  --login-sleigh-width: clamp(90px, 12vw, 148px);
+  --login-sleigh-height: calc(var(--login-sleigh-width) * 93 / 237);
+  --login-sleigh-loop: 66s;
+  position: relative;
+  isolation: isolate;
+  padding-block: 86px 58px;
+  background:
+    linear-gradient(180deg, #73364a14, transparent 35%, #4c223423),
+    url('./assets/winter-village.jpg') center / cover no-repeat,
+    #f1c2ac;
+}
+
+.login-page::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 65% 30%, #ffdf963d, transparent 40%);
+}
+
+.login-page__flight-path {
+  position: absolute;
+  z-index: -1;
+  inset: 12px clamp(10px, 3vw, 52px);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Place the login snowfall behind the form, within the illustrated scene. */
+.login-page ~ .christmas-snow { display: none; }
+
+.login-snow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.login-snow::before, .login-snow::after {
+  content: '';
+  position: absolute;
+  inset: -260px -30px 0;
+  background-size: var(--tile-width) 260px;
+}
+
+.login-snow::before {
+  --tile-width: 197px;
+  background-image:
+    radial-gradient(circle at 24px 58px, #fffdf2bb 1px, transparent 2px),
+    radial-gradient(circle at 90px 201px, #ffffffb0 1.3px, transparent 2px),
+    radial-gradient(circle at 164px 112px, #fff 1px, transparent 1.8px);
+}
+
+.login-snow::after {
+  --tile-width: 349px;
+  background-image:
+    radial-gradient(circle at 64px 114px, #fff 1.5px, #fff8 2.4px, transparent 3.8px),
+    radial-gradient(circle at 264px 222px, #fffaf1c9 2px, transparent 4px);
+}
+
+.login-snow span {
+  position: absolute;
+  inset-block-start: -2rem;
+  inset-inline-start: var(--left);
+  color: #fffaf4;
+  font: 1.25rem/1 Georgia, serif;
+  text-shadow: 0 1px 4px #78445866;
+}
+
+.login-snow span:nth-child(1) { --left: 6%; --fall: 22s; --delay: -9s; }
+.login-snow span:nth-child(2) { --left: 21%; --fall: 27s; --delay: -19s; font-size: .9rem; }
+.login-snow span:nth-child(3) { --left: 78%; --fall: 24s; --delay: -4s; }
+.login-snow span:nth-child(4) { --left: 92%; --fall: 30s; --delay: -16s; font-size: 1rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .login-snow::before { animation: login-snow-drift 18s linear infinite; }
+  .login-snow::after { animation: login-snow-drift 9s -4s linear infinite; }
+  .login-snow span { animation: login-crystal-fall var(--fall) var(--delay) linear infinite; }
+}
+
+@keyframes login-snow-drift {
+  50% { transform: translate(14px, 130px); }
+  to { transform: translateY(260px); }
+}
+
+@keyframes login-crystal-fall {
+  from { transform: translate(0, 0) rotate(-16deg); opacity: 0; }
+  12%, 84% { opacity: .8; }
+  50% { transform: translate(-16px, 53vh) rotate(40deg); }
+  to { transform: translate(8px, calc(100vh + 3rem)) rotate(90deg); opacity: 0; }
+}
+
+.login-page__flight {
+  position: absolute;
+  inset: 0;
+  transform: translateX(calc(100% - var(--login-sleigh-width) - 4px));
+}
+
+.login-page__sleigh {
+  display: block;
+  width: var(--login-sleigh-width);
+  filter: drop-shadow(0 2px 2px #7e334c77);
+}
+
+.login-card {
+  position: relative;
+  border: 1px solid #f1d5bd;
+  background: linear-gradient(160deg, #fffcf6, #fff9f8);
+  box-shadow: 0 22px 60px #76254330, 0 0 0 5px #fff7e47d;
+}
+
+@media (min-width: 960px) {
+  .login-page {
+    padding-block: 3vh;
+  }
+
+  .login-card {
+    max-width: 470px;
+    /* Scale the portrait card and its contents together as the viewport grows. */
+    zoom: clamp(0.9, calc(75vh / 665px), 2.3);
+  }
+}
+
+.login-card__lights {
+  position: absolute;
+  z-index: 1;
+  inset: -8px;
+  width: calc(100% + 16px);
+  height: calc(100% + 16px);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.login-card__lights rect {
+  x: 7px;
+  y: 7px;
+  width: calc(100% - 14px);
+  height: calc(100% - 14px);
+  rx: 28px;
+  fill: none;
+}
+
+.login-card__wire {
+  stroke: #9f695194;
+  stroke-width: 1.25;
+}
+
+.login-card__bulbs {
+  stroke: currentColor;
+  stroke-width: 5.5;
+  stroke-linecap: round;
+  stroke-dasharray: .06 3.94;
+  filter: drop-shadow(0 0 3px currentColor);
+}
+
+.login-card__bulbs--gold { color: #cd7b15; }
+.login-card__bulbs--rose { color: #c53b62; stroke-dashoffset: -1.33; }
+.login-card__bulbs--green { color: #40876c; stroke-dashoffset: -2.66; }
+
+.login-card__header p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: #81532f;
+  font: italic 600 clamp(14px, 2.4vw, 17px) / 1.4 var(--font-display);
+  text-wrap: balance;
+}
+
+.login-card__header p::before,
+.login-card__header p::after {
+  content: '';
+  flex: 0 0 13px;
+  height: 1px;
+  background: #c99558;
+}
+
+.login-card__logo {
+  color: #fff8e9;
+  border: 1px solid #842c49;
+  background: linear-gradient(145deg, #8b3050, var(--wine-dark));
+  box-shadow: inset 0 0 0 3px #e6c38340, 0 9px 18px #70243d31;
+}
+
+.login-card__header h1 {
+  color: var(--wine-dark);
+  font: 700 clamp(25px, 4.6vw, 37px) / 1.14 var(--font-display);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.login-card__header h1 span {
+  color: #9d3855;
+  font-style: italic;
+}
+
+.login-card__festive-logo {
+  position: relative;
+  width: fit-content;
+  margin: 0 auto 20px;
+}
+
+.login-card__festive-logo .login-card__logo {
+  position: relative;
+  margin: 0;
+}
+
+.login-card__santa-hat {
+  position: absolute;
+  top: -15px;
+  right: -8px;
+  width: 34px;
+  transform: rotate(14deg);
+  filter: drop-shadow(0 2px 2px #68213c55);
+  pointer-events: none;
+}
+
+.christmas-ornament {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  aspect-ratio: 1;
+  padding: 6px;
+  border: 1px solid #f2d19e72;
+  border-radius: 14px;
+  color: #ffdf9c;
+  background: #ffe2aa14;
+  cursor: pointer;
+}
+
+.christmas-ornament:hover,
+.christmas-ornament:focus-visible {
+  background: #ffe2aa30;
+}
+
+.christmas-ornament:active {
+  background: #f9c98654;
+}
+
+.christmas-ornament__art,
+.christmas-ornament svg {
+  display: block;
+  width: 100%;
+}
+
+.christmas-ornament__art {
+  transform-origin: center 25%;
+}
+
+.christmas-ornament__spark {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.christmas-ornament--candy {
+  position: absolute;
+  top: -5px;
+  left: calc(100% + 21px);
+  border-color: #efcfca;
+  color: #a12944;
+  background: #fff0ed;
+  transform: rotate(11deg);
+}
+
+.christmas-ornament--candy:hover,
+.christmas-ornament--candy:focus-visible {
+  background: #ffe3de;
+}
+
+.workshop-page__hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.christmas-ornament--tree {
+  width: clamp(49px, 8vw, 84px);
+  align-self: center;
+}
+
+.christmas-banner__title {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 1.7vw, 15px);
+}
+
+.christmas-banner__title h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.christmas-banner__title .christmas-ornament {
+  width: clamp(36px, 5.5vw, 48px);
+}
+
+.home-page__header.home-page__header--christmas {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 40%);
+  align-items: center;
+  gap: 16px 20px;
+  min-height: 240px;
+  background:
+    radial-gradient(ellipse at 83% 45%, #a9415866, transparent 54%),
+    linear-gradient(112deg, #411321, #621c36 52%, #52162d);
+}
+
+.christmas-banner__snowcap {
+  position: absolute;
+  inset: -6px 0 auto;
+  width: 100%;
+  height: clamp(18px, 3vw, 30px);
+  fill: #fff7ee;
+  filter: drop-shadow(0 3px 2px #280b1790);
+  pointer-events: none;
+}
+
+.home-page__header--christmas .home-page__intro {
+  align-self: end;
+}
+
+.home-page__header--christmas .home-page__header-actions {
+  align-self: start;
+}
+
+.home-page__header--christmas .home-page__primary-button {
+  display: inline-flex;
+  width: auto;
+}
+
+.christmas-sleigh {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.christmas-sleigh svg {
+  display: block;
+  width: 100%;
+}
+
+.christmas-sleigh:hover {
+  background: #ffe8b409;
+  border-color: #ffe1a62e;
+}
+
+.christmas-sleigh:active {
+  background: #ffe8b41a;
+}
+
+.christmas-sleigh:focus-visible,
+.christmas-ornament:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.home-page .dashboard-card--featured {
+  border-color: #eac2cd;
+  background:
+    radial-gradient(ellipse at 100% 100%, #eebdc875, transparent 62%),
+    linear-gradient(122deg, #fff7f0, #fae5ec);
+}
+
+.home-page .dashboard-card--featured::after {
+  right: -38px;
+  bottom: -73px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px #ae566653, 0 0 0 16px #da879620, 0 0 0 32px #da879616;
+}
+
+.home-page .dashboard-card--featured .dashboard-card__label {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #f2d6df;
+  color: #76233d;
+}
+
+.home-page .dashboard-card--attendance {
+  border-color: #ead0a7;
+  background:
+    radial-gradient(ellipse at 100% 5%, #efca8185, transparent 65%),
+    linear-gradient(130deg, #fffaf0, #f9e9cc);
+}
+
+.home-page .dashboard-card--attendance .dashboard-card__label {
+  color: #77501f;
+}
+
+.home-page .dashboard-card--attendance .dashboard-card__number {
+  color: #812e48;
+}
+
+.home-page .shortcut-card {
+  border-color: var(--shortcut-border);
+  background: linear-gradient(112deg, var(--shortcut-tint), #fffaf8 83%);
+}
+
+.shortcut-card--tickets,
+.shortcut-card--discover {
+  --shortcut-border: #e8bdcb;
+  --shortcut-tint: #f8e3eb;
+  --shortcut-icon-surface: #f1ceda;
+  --shortcut-accent: #882e4d;
+}
+
+.shortcut-card--review,
+.shortcut-card--manage {
+  --shortcut-border: #e7c895;
+  --shortcut-tint: #faecd3;
+  --shortcut-icon-surface: #f2dbaf;
+  --shortcut-accent: #754817;
+}
+
+.home-page .shortcut-card__icon {
+  display: block;
+  padding: 10px;
+  background: var(--shortcut-icon-surface);
+  color: var(--shortcut-accent);
+}
+
+.home-page .shortcut-card > span {
+  color: var(--shortcut-accent);
+}
+
+.home-page .shortcut-card:is(:hover, :focus-visible) {
+  border-color: var(--shortcut-accent);
+}
+
+.christmas-ornament--candy:focus-visible {
+  outline-color: var(--wine);
+}
+
+.christmas-banner,
+.dashboard-page .christmas-banner {
+  position: relative;
+  padding: clamp(24px, 3.3vw, 38px);
+  border: 1px solid #80364f;
+  border-radius: 21px;
+  color: #fffaf0;
+  background:
+    linear-gradient(105deg, #411321 0%, #55182df5 45%, #752540be),
+    var(--holiday-image) right 44% / cover,
+    var(--wine-dark);
+  background-blend-mode: normal, luminosity, normal;
+  box-shadow: 0 15px 30px #5d1b3521;
+}
+
+.christmas-banner h1 {
+  margin: 0;
+  color: #fffaf0;
+  font: 700 clamp(1.85rem, 4.3vw, 2.85rem) / 1.12 var(--font-display);
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+
+.christmas-banner :is(.home-page__subtitle, .checkin-page__subtitle, .waitlist-page__subtitle, .detail-organizer),
+.workshop-page__hero p:last-child,
+.dashboard-page__heading.christmas-banner p {
+  color: #f7e1e1;
+}
+
+.christmas-banner .home-page__primary-button,
+.app-layout .christmas-banner .dashboard-page__refresh {
+  border: 1px solid #edd39a;
+  color: #421c28;
+  background: #f2dba7;
+  box-shadow: 0 7px 18px #2c0b1980;
+}
+
+.christmas-banner .home-page__primary-button:hover,
+.app-layout .christmas-banner .dashboard-page__refresh:hover {
+  background: #fff0ca;
+}
+
+.detail-header.christmas-banner {
+  margin-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+
+.detail-header.christmas-banner h1 {
+  margin-bottom: 10px;
+}
+
+.workshop-detail-page .detail-section {
+  margin-bottom: 16px;
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--festive-rose-card);
+}
+
+.workshop-detail-page .detail-section + .detail-section {
+  background: var(--festive-gold-card);
+}
+
+.checkin-event-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr));
+  gap: 24px;
+  margin-top: 20px;
+}
+
+.checkin-event-card,
+.checkin-page .scanner-card {
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid #eac2cd;
+  border-radius: 18px;
+  background: var(--festive-rose-card);
+  box-shadow: 0 8px 24px #5d1b3512;
+}
+
+.checkin-event-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.checkin-event-card:nth-child(even),
+.checkin-page .scanner-card {
+  border-color: #ead0a7;
+  background: var(--festive-gold-card);
+}
+
+.checkin-page .scanner-card--participant {
+  max-width: 540px;
+  margin-inline: auto;
+}
+
+.waitlist-page .waitlist-entry-card {
+  background: var(--festive-rose-card);
+}
+
+.app-layout .custom-table {
+  background: #fff;
+}
+
+.app-layout .custom-table th {
+  color: var(--wine-dark);
+  background: #f5e4eb;
+}
+
+.app-layout .btn-secondary {
+  border-color: #e7ccd3;
+  color: #6d2641;
+  background: #fff9f8;
+}
+
+.app-layout .btn-secondary:hover {
+  border-color: #d8a7b6;
+  background: #f9e8ed;
+}
+
+.app-layout .btn-secondary:disabled {
+  cursor: default;
+}
+
+.app-layout .workshop-reports__heading .workshop-reports__export-button {
+  border-color: var(--berry);
+  background: var(--berry);
+  color: #fffaf7;
+}
+
+.app-layout .workshop-reports__heading .workshop-reports__export-button:not(:disabled):hover {
+  border-color: var(--berry-hover);
+  background: var(--berry-hover);
+}
+
+.dashboard-page .workshop-reports {
+  background: linear-gradient(145deg, #fbebf0, #fffdfa 48%);
+}
+
+.dashboard-page .workshop-reports__filters,
+.dashboard-page .dashboard-page__panel--registrations {
+  background: var(--festive-gold-card);
+}
+
+.dashboard-page .dashboard-page__panel--workshops {
+  background: var(--festive-rose-card);
+}
+
+.dashboard-page .workshop-reports__survey {
+  border-color: #7a3450;
+  background: radial-gradient(ellipse at top right, #7b2a46, transparent 75%), var(--wine-dark);
+}
+
+.dashboard-page .workshop-reports__score strong {
+  color: var(--gold);
+}
+
+.dashboard-page .workshop-reports__track {
+  background: #844760;
+}
+
+.dashboard-page .workshop-reports__track > div {
+  background: linear-gradient(90deg, #dc7792, #f4cc8e);
+}
+
+.christmas-snow {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.christmas-snow::before,
+.christmas-snow::after {
+  position: absolute;
+  inset: -220px -60px 0;
+  content: '';
+  background-repeat: repeat;
+}
+
+.christmas-snow::before {
+  opacity: 0.54;
+  background-image:
+    radial-gradient(circle at 16px 25px, #fff 1.4px, transparent 2.2px),
+    radial-gradient(circle at 89px 71px, #f9e8be 1px, transparent 1.9px),
+    radial-gradient(circle at 157px 144px, #fff 1.8px, transparent 2.6px),
+    radial-gradient(circle at 214px 180px, #fff 1px, transparent 1.7px);
+  background-size: 251px 220px;
+  animation: christmas-snow-drift 15s linear infinite;
+}
+
+.christmas-snow::after {
+  opacity: 0.58;
+  background-image:
+    radial-gradient(circle at 48px 29px, #fff 2px, transparent 3px),
+    radial-gradient(circle at 158px 102px, #fff 1px, transparent 1.8px),
+    radial-gradient(circle at 255px 171px, #fff2d5 1.5px, transparent 2.5px);
+  background-size: 337px 220px;
+  animation: christmas-snow-drift 10s -4s linear infinite;
+}
+
+.navbar :is(button, a):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+@keyframes christmas-snow-drift {
+  to { transform: translateY(220px); }
+}
+
+@media (max-width: 1100px) {
+  .navbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 10px;
+    padding: 12px 16px 47px;
+  }
+
+  .navbar__menu {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: flex-start;
+  }
+
+  .navbar__user-section {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .navbar__link {
+    padding: 7px 8px;
+    font-size: 1rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .navbar {
+    padding-inline: 12px;
+  }
+
+  .navbar__profile-icon {
+    display: none;
+  }
+
+  .navbar__profile {
+    padding-inline: 6px;
+  }
+
+  .navbar .navbar__profile .role-badge {
+    padding-inline: 6px;
+    font-size: .61rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .app-layout__content {
+    padding: 16px 16px 64px;
+  }
+
+  .login-card {
+    padding: 28px 22px;
+  }
+
+  .home-page__header.home-page__header--christmas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .christmas-sleigh {
+    grid-column: 1;
+    grid-row: 3;
+    justify-self: center;
+    max-width: 300px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .navbar :is(.navbar__link, .navbar__profile) {
+    transition: transform 150ms ease, background-color 180ms ease, border-color 180ms ease;
+  }
+
+  .navbar :is(.navbar__link, .navbar__profile):active {
+    transform: translateY(2px) scale(.96);
+  }
+
+  .navbar__link.active::after {
+    animation: navbar-selection-in 260ms ease-out both;
+  }
+
+  .login-page__flight {
+    animation: login-sleigh-zigzag var(--login-sleigh-loop) ease-in-out infinite;
+  }
+
+  .login-page__sleigh {
+    animation: login-sleigh-turn var(--login-sleigh-loop) steps(1, end) infinite,
+      login-sleigh-bob 4s ease-in-out infinite;
+  }
+
+  .christmas-ornament--candy svg {
+    animation: candy-swing 3s ease-in-out infinite;
+    transform-origin: 55% 22%;
+  }
+
+  .login-card__bulbs {
+    animation: login-light-pulse 5.4s ease-in-out infinite;
+  }
+
+  .login-card__bulbs--rose { animation-delay: -1.8s; }
+  .login-card__bulbs--green { animation-delay: -3.6s; }
+  .login-page::before { animation: winter-afterglow 14s ease-in-out infinite alternate; }
+
+  .navbar__snow::before {
+    animation: navbar-snow-fall 7s linear infinite;
+  }
+
+  .navbar__sleigh-carrier {
+    animation: navbar-sleigh-cross var(--navbar-sleigh-loop) ease-in-out infinite;
+  }
+
+  .navbar__sleigh {
+    animation: gift-sleigh-turn var(--navbar-sleigh-loop) steps(1, end) infinite,
+      navbar-sleigh-bob 2.2s ease-in-out infinite;
+  }
+
+  .christmas-sleigh,
+  .christmas-ornament,
+  .christmas-ornament svg {
+    transition: background-color 180ms ease, border-color 180ms ease, transform 220ms ease;
+  }
+
+  .christmas-ornament__art {
+    animation: ornament-sway 1.65s ease-in-out 2;
+  }
+
+  .christmas-ornament--stocking .christmas-ornament__art {
+    animation-delay: 180ms;
+  }
+
+  .christmas-ornament__art.is-tapped {
+    animation: ornament-shake 620ms ease-in-out;
+  }
+
+  .christmas-ornament:is(:hover, :focus-visible) svg {
+    transform: rotate(-11deg) scale(1.08);
+  }
+
+  .christmas-ornament__spark {
+    animation: ornament-spark 620ms ease-out;
+  }
+
+  .christmas-sleigh__flight {
+    animation: sleigh-flight 2.7s cubic-bezier(.45, .08, .42, 1) both,
+      home-sleigh-hover 4.6s ease-in-out 2.7s infinite;
+  }
+
+  .christmas-sleigh__stars {
+    animation: sleigh-twinkle 4s ease-in-out infinite;
+  }
+
+  .christmas-sleigh__halo {
+    animation: sleigh-moon-glow 4.6s ease-in-out infinite;
+  }
+}
+
+@keyframes navbar-selection-in {
+  from { transform: scaleX(.2); opacity: 0; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+
+@keyframes navbar-snow-fall {
+  to { transform: translateY(92px); }
+}
+
+@keyframes navbar-sleigh-cross {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(calc(100% - var(--navbar-sleigh-width))); }
+}
+
+@keyframes gift-sleigh-turn {
+  0% { scale: 1 1; }
+  50% { scale: -1 1; }
+  100% { scale: 1 1; }
+}
+
+@keyframes login-sleigh-zigzag {
+  0%, 100% { transform: translate(4px, 0); }
+  17% { transform: translate(calc(100% - var(--login-sleigh-width) - 4px), 16px); }
+  34% { transform: translate(4px, calc(42% - var(--login-sleigh-height))); }
+  50% { transform: translate(calc(100% - var(--login-sleigh-width) - 4px), calc(100% - var(--login-sleigh-height) - 6px)); }
+  67% { transform: translate(4px, calc(100% - var(--login-sleigh-height) - 18px)); }
+  84% { transform: translate(calc(100% - var(--login-sleigh-width) - 4px), calc(50% - var(--login-sleigh-height))); }
+}
+
+@keyframes login-sleigh-turn {
+  0%, 34%, 67%, 100% { scale: 1 1; }
+  17%, 50%, 84% { scale: -1 1; }
+}
+
+@keyframes login-sleigh-bob {
+  0%, 100% { transform: translateY(0) rotate(-2deg) scale(.96); }
+  50% { transform: translateY(-5px) rotate(1deg) scale(1.02); }
+}
+
+@keyframes winter-afterglow {
+  from { opacity: .32; }
+  to { opacity: 1; }
+}
+
+@keyframes candy-swing {
+  25% { rotate: -12deg; }
+  75% { rotate: 12deg; }
+}
+
+@keyframes login-light-pulse {
+  0%, 100% { opacity: .9; }
+  50% { opacity: .52; }
+}
+
+@keyframes navbar-sleigh-bob {
+  50% { transform: translateY(-2px); }
+}
+
+@keyframes ornament-sway {
+  25% { transform: rotate(-9deg); }
+  75% { transform: rotate(8deg); }
+}
+
+@keyframes ornament-shake {
+  20% { transform: rotate(-20deg); }
+  47% { transform: rotate(17deg); }
+  73% { transform: rotate(-9deg); }
+}
+
+@keyframes ornament-spark {
+  15% { opacity: 1; }
+  to { opacity: 0; transform: translate(10px, -17px) scale(1.65); }
+}
+
+@keyframes sleigh-flight {
+  0% { opacity: .7; transform: translate(-44px, 30px); }
+  25% { opacity: 1; }
+  68% { transform: translate(20px, -11px); }
+  100% { transform: translate(0, 0); }
+}
+
+@keyframes sleigh-twinkle {
+  50% { opacity: .4; }
+}
+
+@keyframes home-sleigh-hover {
+  0%, 100% { translate: 0 0; }
+  30% { translate: 19px -7px; }
+  65% { translate: 36px 1px; }
+  84% { translate: 14px -4px; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .navbar__link::after { transform: scaleX(0); transform-origin: center; }
+  .navbar__link:is(:hover, :focus-visible, .active)::after { transform: scaleX(1); opacity: 1; }
+  .navbar__link:is(:hover, :focus-visible) { color: #ffe6af; }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .navbar__link::after { transition: transform 180ms ease-out, opacity 180ms ease-out; }
+  .christmas-sleigh__flight { animation-duration: 2.7s, 12s; }
+  .christmas-sleigh__spark { transform-box: fill-box; transform-origin: center; }
+  .home-page__header:is(:hover, :focus-within) .christmas-sleigh__spark {
+    animation: sleigh-star-flash 1.2s ease-in-out;
+  }
+  .home-page__header:is(:hover, :focus-within) .christmas-sleigh__spark + .christmas-sleigh__spark {
+    animation-delay: 260ms;
+  }
+}
+
+@keyframes sleigh-star-flash {
+  50% { transform: scale(1.45); stroke: #fff9d7; filter: drop-shadow(0 0 3px #ffd77d); }
+}
+
+@keyframes sleigh-moon-glow {
+  50% { opacity: .28; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-page .shortcut-card:hover {
+    transform: none;
+  }
+
+  .navbar__snow,
+  .christmas-snow {
+    display: none;
+  }
+}
+
+.navbar__menu-toggle { display: none; }
+
+@media (max-width: 767px) {
+  .navbar {
+    --navbar-sleigh-width: 48px;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: .4rem;
+    min-height: 0;
+    padding: 8px 10px 23px;
+  }
+  .navbar__menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    grid-column: 2;
+    grid-row: 1;
+    padding: .45rem;
+    color: #fff8ee;
+    background: transparent;
+    border: 1px solid #efcc8a66;
+    border-radius: 9px;
+    font: 700 .84rem var(--font-body);
+  }
+  .navbar__user-section { grid-column: 3; }
+  .navbar .navbar__user-section { gap: 4px; }
+  .navbar .navbar__profile-icon { display: block; }
+  .navbar .navbar__profile { padding: 8px; }
+  .navbar__profile .navbar__user-info { display: none; }
+  .navbar .navbar__menu { display: none; }
+  .navbar .navbar__menu[data-open="true"] { display: flex; padding-top: .35rem; border-top: 1px solid #efcc8a38; }
+  .navbar__sleigh-track { height: 19px; bottom: 1px; }
+}
+
+.shortcut-card--scan {
+  --shortcut-border: #b4d1c4;
+  --shortcut-tint: #e3f0e9;
+  --shortcut-icon-surface: #c9e1d4;
+  --shortcut-accent: #305e4c;
+}
+
+.app-layout :is(.shortcut-card:focus-visible, .org-event:has(:focus-visible), .my-ticket:has(:focus-visible), .waitlist-entry-card:has(:focus-visible)) {
+  outline: 2px solid #a96e1c;
+  outline-offset: 3px;
+}
+
+.app-layout .admin-table-wrapper tbody tr:focus-within {
+  background-color: #fff4dc;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .app-layout .admin-table-wrapper tbody tr:hover { background-color: #fff4dc; }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .app-layout :is(.shortcut-card, .org-event, .waitlist-entry-card) {
+    transition: transform 200ms ease, box-shadow 200ms ease, border-color 180ms ease;
+  }
+  .app-layout :is(.shortcut-card, .org-event, .waitlist-entry-card):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px #5624381a;
+  }
+  .home-page .shortcut-card > span { transition: transform 180ms ease; }
+  .home-page .shortcut-card:is(:hover, :focus-visible) > span { transform: translateX(4px); }
+  .my-ticket { transition: box-shadow 200ms ease; }
+  .my-ticket:hover { box-shadow: 0 8px 24px #56243824; }
+  .admin-table-wrapper tbody tr { transition: background-color 180ms ease; }
+}

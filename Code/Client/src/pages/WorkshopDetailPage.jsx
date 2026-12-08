@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import ChristmasOrnament from '../components/ChristmasOrnament';
+import ChristmasSnowcap from '../components/ChristmasSnowcap';
+import TicketQr from '../components/TicketQr';
 import Modal from '../components/ui/Modal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/useToast';
 import { cancelRegistration, getMyRegistrations, registerWorkshop } from '../services/registrationService';
 import { submitSurvey } from '../services/surveyService';
 import { getWorkshopById } from '../services/workshopService';
-import { formatDateTime, getWorkshopLifecycle } from '../utils/workshopStatus';
+import { formatDateTime, getWorkshopLifecycle, isRegistrationOpen } from '../utils/workshopStatus';
 
 function WorkshopDetailPage() {
   const { id } = useParams();
@@ -174,28 +177,32 @@ function WorkshopDetailPage() {
   // Vòng đời Workshop thống nhất theo chuẩn UTC
   const lifecycle = getWorkshopLifecycle(workshop, currentTime);
   const isEnded = lifecycle.isEnded;
-  const isOngoing = lifecycle.isOngoing;
+  const registrationOpen = isRegistrationOpen(workshop, currentTime);
 
   return (
     <div className="workshop-detail-page">
-      <div className="breadcrumb" style={{ marginBottom: '16px', fontSize: '13px', color: '#886255' }}>
-        <Link to="/workshops" style={{ color: '#886255', textDecoration: 'none' }}>← Quay lại danh sách</Link>
+      <div className="breadcrumb" style={{ marginBottom: '16px', fontSize: '13px', color: 'var(--muted)' }}>
+        <Link to="/workshops" style={{ color: 'var(--muted)', textDecoration: 'none' }}>← Quay lại danh sách</Link>
       </div>
 
       <div className="detail-layout">
         {/* Main Content */}
         <div className="detail-main">
-          <div className="detail-header">
+          <div className="detail-header christmas-banner">
+            <ChristmasSnowcap />
             <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
               <span className={`status-tag ${lifecycle.badgeClass}`}>
                 {lifecycle.label.toUpperCase()}
               </span>
-              {!isEnded && workshop.is_full && (
+              {registrationOpen && workshop.is_full && (
                 <span className="status-tag status-tag--full">ĐÃ HẾT CHỖ</span>
               )}
             </div>
 
-            <h1>{workshop.title}</h1>
+            <div className="christmas-banner__title">
+              <h1>{workshop.title}</h1>
+              <ChristmasOrnament name="gift" label="Lắc hộp quà Giáng Sinh" />
+            </div>
 
             <div className="detail-organizer">
               <span>Đơn vị tổ chức: <strong>{workshop.organizer?.full_name || 'Ban tổ chức'}</strong> - {workshop.organizer?.email}</span>
@@ -204,7 +211,7 @@ function WorkshopDetailPage() {
 
           <div className="detail-section">
             <h2>Mô tả Workshop</h2>
-            <p style={{ lineHeight: '1.7', whiteSpace: 'pre-line', color: '#4a3832' }}>
+            <p style={{ lineHeight: '1.7', whiteSpace: 'pre-line', color: 'var(--ink)' }}>
               {workshop.description || 'Chưa có mô tả chi tiết cho workshop này.'}
             </p>
           </div>
@@ -263,10 +270,8 @@ function WorkshopDetailPage() {
                 {myRegistration.qr_payload && (
                   <div className="qr-code-box">
                     <p style={{ fontSize: '12px', fontWeight: 'bold', marginBottom: '8px' }}>Mã QR điểm danh cá nhân:</p>
-                    <div className="qr-display-badge">
-                      <code>{myRegistration.qr_payload}</code>
-                    </div>
-                    <small style={{ display: 'block', marginTop: '6px', color: '#7a5b50' }}>
+                    <TicketQr payload={myRegistration.qr_payload} />
+                    <small style={{ display: 'block', marginTop: '6px', color: 'var(--muted)' }}>
                       Xuất trình mã này tại bàn đón tiếp để quét QR điểm danh
                     </small>
                   </div>
@@ -323,11 +328,11 @@ function WorkshopDetailPage() {
               </div>
             ) : (
               <>
-                <p style={{ fontSize: '13px', color: '#7a5b50', margin: '8px 0' }}>
+                {registrationOpen && <p style={{ fontSize: '13px', color: 'var(--muted)', margin: '8px 0' }}>
                   {workshop.is_full
                     ? 'Workshop đã hết chỗ chính thức. Bạn có thể đăng ký vào Hàng đợi.'
                     : `Còn lại ${remaining} chỗ trống.`}
-                </p>
+                </p>}
 
                 {workshop.waitlist_count > 0 && (
                   <div className="waitlist-indicator">
@@ -338,7 +343,7 @@ function WorkshopDetailPage() {
                 {/* Hành động Đăng ký và Thông báo chỉ dành cho Người tham gia */}
                 {(!role || role === 'participant') && (
                   <>
-                    {workshop.status === 'published' && (!myRegistration || myRegistration.status === 'cancelled') && (
+                    {registrationOpen && (!myRegistration || myRegistration.status === 'cancelled') && (
                       <button
                         type="button"
                         className="home-page__primary-button"
@@ -352,7 +357,7 @@ function WorkshopDetailPage() {
                       </button>
                     )}
 
-                    {workshop.status !== 'published' && (
+                    {!registrationOpen && (
                       <div className="alert-banner alert-banner--warning" style={{ marginTop: '16px' }}>
                         Workshop hiện không mở đăng ký.
                       </div>
@@ -520,7 +525,7 @@ function WorkshopDetailPage() {
                   ★
                 </button>
               ))}
-              <span style={{ marginLeft: '10px', fontWeight: 'bold', color: '#c2410c' }}>{surveyRating}/5 sao</span>
+              <span style={{ marginLeft: '10px', fontWeight: 'bold', color: 'var(--berry)' }}>{surveyRating}/5 sao</span>
             </div>
           </div>
 

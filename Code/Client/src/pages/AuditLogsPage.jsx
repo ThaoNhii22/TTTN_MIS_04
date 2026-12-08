@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import ChristmasOrnament from '../components/ChristmasOrnament';
+import ChristmasSnowcap from '../components/ChristmasSnowcap';
 import Modal from '../components/ui/Modal';
 import { useToast } from '../context/useToast';
 import { getAuditLogs } from '../services/auditLogService';
@@ -52,9 +54,13 @@ function AuditLogsPage() {
 
   return (
     <section className="audit-logs-page">
-      <div className="home-page__header">
+      <div className="home-page__header christmas-banner">
+        <ChristmasSnowcap />
         <div>
-          <h1>Nhật ký Hoạt động Hệ thống</h1>
+          <div className="christmas-banner__title">
+            <h1>Nhật ký Hoạt động Hệ thống</h1>
+            <ChristmasOrnament name="snowflake" label="Lắc bông tuyết" />
+          </div>
           <p className="home-page__subtitle">
             Dữ liệu nhật ký máy chủ bất biến ghi vết toàn bộ hành vi người dùng và thay đổi dữ liệu quan trọng.
           </p>
@@ -122,10 +128,10 @@ function AuditLogsPage() {
           <p>Hãy thử thay đổi bộ lọc thao tác hoặc thực thể.</p>
         </div>
       ) : (
-        <div className="admin-table-wrapper" style={{ background: '#fff', borderRadius: '12px', border: '1px solid #ebdcd5', overflow: 'hidden' }}>
+        <div className="admin-table-wrapper" style={{ background: '#fff', borderRadius: '12px', border: '1px solid var(--border)', overflow: 'hidden' }}>
           <table className="custom-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
-              <tr style={{ background: '#fbf4f0', textAlign: 'left', borderBottom: '1px solid #ebdcd5' }}>
+              <tr style={{ background: 'var(--surface-soft)', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
                 <th style={{ padding: '14px 16px' }}>Mã log</th>
                 <th style={{ padding: '14px 16px' }}>Hành động</th>
                 <th style={{ padding: '14px 16px' }}>Thực thể</th>
@@ -136,7 +142,7 @@ function AuditLogsPage() {
             </thead>
             <tbody>
               {logs.map((log) => (
-                <tr key={log.audit_log_id} style={{ borderBottom: '1px solid #f2e6e0' }}>
+                <tr key={log.audit_log_id} style={{ borderBottom: '1px solid var(--border)' }}>
                   <td style={{ padding: '14px 16px' }}>
                     <code>LOG-{log.audit_log_id}</code>
                   </td>
@@ -149,12 +155,12 @@ function AuditLogsPage() {
 
                   <td style={{ padding: '14px 16px' }}>
                     <strong>{log.target_entity}</strong>
-                    <div style={{ fontSize: '11px', color: '#886255' }}>ID: #{log.target_id}</div>
+                    <div style={{ fontSize: '11px', color: 'var(--muted)' }}>ID: #{log.target_id}</div>
                   </td>
 
                   <td style={{ padding: '14px 16px' }}>
                     <div><strong>{log.actor_name || 'Hệ thống'}</strong></div>
-                    <div style={{ fontSize: '11px', color: '#886255' }}>{log.actor_email}</div>
+                    <div style={{ fontSize: '11px', color: 'var(--muted)' }}>{log.actor_email}</div>
                   </td>
 
                   <td style={{ padding: '14px 16px', fontSize: '12px' }}>
@@ -198,7 +204,7 @@ function AuditLogsPage() {
                 <h4 style={{ fontSize: '13px', marginBottom: '6px', color: '#c53030', display: 'flex', alignItems: 'center', gap: '4px' }}>
                   <span>●</span> Dữ liệu trước khi sửa đổi (Old Value):
                 </h4>
-                <pre style={{ padding: '12px', background: '#fdf7f4', borderRadius: '8px', fontSize: '12px', overflowX: 'auto', border: '1px solid #ebdcd5', maxHeight: '240px' }}>
+                <pre style={{ padding: '12px', background: 'var(--surface-soft)', borderRadius: '8px', fontSize: '12px', overflowX: 'auto', border: '1px solid var(--border)', maxHeight: '240px' }}>
                   {JSON.stringify(selectedLog.old_value, null, 2) || 'null'}
                 </pre>
               </div>

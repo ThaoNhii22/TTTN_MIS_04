@@ -1,5 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import ChristmasOrnament from '../components/ChristmasOrnament';
+import ChristmasSnowcap from '../components/ChristmasSnowcap';
+import WorkshopDraftFields from '../components/WorkshopDraftFields';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import Modal from '../components/ui/Modal';
 import { useToast } from '../context/useToast';
@@ -13,10 +16,47 @@ import {
   submitWorkshopForApproval,
   updateWorkshop,
 } from '../services/workshopService';
+import { parseUtcDate } from '../utils/workshopStatus';
+import './WorkshopDraftForm.css';
+import './OrganizerAgenda.css';
+
+const statusLabels = {
+  draft: 'Bản nháp', pending: 'Chờ duyệt', published: 'Đã công bố',
+  completed: 'Đã kết thúc', cancelled: 'Đã hủy',
+};
+const scheduleFormat = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  timeZone: 'Asia/Ho_Chi_Minh',
+});
+const dayFormat = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
+const monthFormat = new Intl.DateTimeFormat('vi-VN', { month: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });
+
+const scheduleFields = ['end_at', 'registration_open_at', 'registration_close_at', 'checkin_start_at', 'checkin_end_at'];
+
+function searchText(value) {
+  return (value || '').trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
+}
+
+function calendarDate(value) {
+  return Date.parse(`${value.split('T')[0]}T00:00:00Z`);
+}
+
+function shiftCalendarDate(value, offset) {
+  if (!value) return value;
+  const day = new Date(calendarDate(value) + offset).toISOString().split('T')[0];
+  return `${day}T${value.split('T')[1]}`;
+}
 
 function OrganizerWorkshopsPage() {
   const toast = useToast();
   const [workshops, setWorkshops] = useState([]);
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('');
+  const keyword = searchText(query);
+  const visibleWorkshops = workshops.filter((workshop) =>
+    (!status || workshop.status === status) &&
+    (!keyword || searchText(workshop.title).includes(keyword) || searchText(workshop.location).includes(keyword))
+  );
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -61,6 +101,7 @@ function OrganizerWorkshopsPage() {
     checkin_start_at: '',
     checkin_end_at: '',
   });
+  const startDateRef = useRef('');
 
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -71,11 +112,7 @@ function OrganizerWorkshopsPage() {
       try {
         const data = await getWorkshops({ my_organized: true });
         if (!ignore) {
-          // Lọc bỏ các workshop test (tiêu đề bắt đầu bằng "TEST")
-          const filtered = data.filter(
-            (w) => !w.title?.trim().toUpperCase().match(/^(TEST|Exception Test|Functional Test|Workshop Test|CONCURRENCY)/i)
-          );
-          setWorkshops(filtered);
+          setWorkshops(data);
         }
       } catch (err) {
         console.error('Error fetching organized workshops:', err);
@@ -94,9 +131,6 @@ function OrganizerWorkshopsPage() {
 
   const toLocalDatetimeInput = (dateInput) => {
     if (!dateInput) return '';
-    if (typeof dateInput === 'string' && !dateInput.endsWith('Z') && !/[+-]\d{2}:\d{2}$/.test(dateInput)) {
-      return dateInput.slice(0, 16);
-    }
     const d = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
     if (!(d instanceof Date) || isNaN(d.getTime())) return '';
     const year = d.getFullYear();
@@ -128,11 +162,13 @@ function OrganizerWorkshopsPage() {
     const checkinEnd = new Date(startAt);
     checkinEnd.setMinutes(checkinEnd.getMinutes() + 30);
 
+    const start = toLocalDatetimeInput(startAt);
+    startDateRef.current = start;
     setFormData({
       title: '',
       description: '',
       location: 'Hội trường B, Tòa nhà Trung tâm',
-      start_at: toLocalDatetimeInput(startAt),
+      start_at: start,
       end_at: toLocalDatetimeInput(endAt),
       registration_open_at: toLocalDatetimeInput(regOpen),
       registration_close_at: toLocalDatetimeInput(regClose),
@@ -145,11 +181,13 @@ function OrganizerWorkshopsPage() {
 
   const openEditModal = (w) => {
     setSelectedWorkshop(w);
+    const start = toLocalDatetimeInput(w.start_at);
+    startDateRef.current = start;
     setFormData({
       title: w.title,
       description: w.description || '',
       location: w.location,
-      start_at: toLocalDatetimeInput(w.start_at),
+      start_at: start,
       end_at: toLocalDatetimeInput(w.end_at),
       registration_open_at: toLocalDatetimeInput(w.registration_open_at),
       registration_close_at: toLocalDatetimeInput(w.registration_close_at),
@@ -160,14 +198,43 @@ function OrganizerWorkshopsPage() {
     setShowEditModal(true);
   };
 
+  const handleWorkshopFieldChange = (event) => {
+    const { name, value } = event.target;
+    let offset = 0;
+    if (name === 'start_at' && value) {
+      if (startDateRef.current) offset = calendarDate(value) - calendarDate(startDateRef.current);
+      startDateRef.current = value;
+    }
+    setFormData((current) => {
+      const next = { ...current, [name]: value };
+      if (offset) {
+        for (const field of scheduleFields) {
+          next[field] = shiftCalendarDate(current[field], offset);
+        }
+      }
+      return next;
+    });
+  };
+
+  const workshopPayload = () => {
+    const toUtc = (localTime) => localTime ? new Date(localTime).toISOString() : null;
+    return {
+      ...formData,
+      quota: Number(formData.quota),
+      start_at: toUtc(formData.start_at),
+      end_at: toUtc(formData.end_at),
+      registration_open_at: toUtc(formData.registration_open_at),
+      registration_close_at: toUtc(formData.registration_close_at),
+      checkin_start_at: toUtc(formData.checkin_start_at),
+      checkin_end_at: toUtc(formData.checkin_end_at),
+    };
+  };
+
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
     setIsProcessing(true);
     try {
-      await createWorkshop({
-        ...formData,
-        quota: Number(formData.quota),
-      });
+      await createWorkshop(workshopPayload());
       setShowCreateModal(false);
       toast.success('Tạo bản nháp Workshop thành công. Bạn có thể kiểm tra lại trước khi gửi duyệt.');
       setReloadKey((k) => k + 1);
@@ -183,10 +250,7 @@ function OrganizerWorkshopsPage() {
     if (!selectedWorkshop) return;
     setIsProcessing(true);
     try {
-      await updateWorkshop(selectedWorkshop.workshop_id, {
-        ...formData,
-        quota: Number(formData.quota),
-      });
+      await updateWorkshop(selectedWorkshop.workshop_id, workshopPayload());
       setShowEditModal(false);
       setSelectedWorkshop(null);
       toast.success('Cập nhật thông tin Workshop thành công.');
@@ -286,11 +350,15 @@ function OrganizerWorkshopsPage() {
 
   return (
     <section className="organizer-workshops-page">
-      <div className="home-page__header">
+      <div className="home-page__header christmas-banner">
+        <ChristmasSnowcap />
         <div>
-          <h1>Quản lý Workshop của tôi</h1>
+          <div className="christmas-banner__title">
+            <h1>Quản lý Workshop của tôi</h1>
+            <ChristmasOrnament name="gift" label="Lắc hộp quà Giáng Sinh" />
+          </div>
           <p className="home-page__subtitle">
-            Khởi tạo, chỉnh sửa bản nháp, gửi phê duyệt và quản lý toàn bộ vòng đời Workshop.
+            Theo dõi lịch tổ chức, lượt đăng ký và trạng thái duyệt của từng workshop.
           </p>
         </div>
 
@@ -311,142 +379,115 @@ function OrganizerWorkshopsPage() {
           <p>Hãy bắt đầu bằng cách bấm nút "Tạo Workshop Mới" phía trên.</p>
         </div>
       ) : (
-        <div className="admin-table-wrapper" style={{ background: '#fff', borderRadius: '12px', border: '1px solid #ebdcd5', overflow: 'hidden' }}>
-          <table className="custom-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ background: '#fbf4f0', textAlign: 'left', borderBottom: '1px solid #ebdcd5' }}>
-                <th style={{ padding: '14px 16px' }}>Workshop</th>
-                <th style={{ padding: '14px 16px' }}>Trạng thái</th>
-                <th style={{ padding: '14px 16px' }}>Đăng ký / Chỗ</th>
-                <th style={{ padding: '14px 16px' }}>Thời gian sự kiện</th>
-                <th style={{ padding: '14px 16px' }}>Thao tác quản lý</th>
-              </tr>
-            </thead>
-            <tbody>
-              {workshops.map((w) => (
-                <tr key={w.workshop_id} style={{ borderBottom: '1px solid #f2e6e0' }}>
-                  <td style={{ padding: '14px 16px' }}>
-                    <strong>
-                      <Link to={`/workshops/${w.workshop_id}`} style={{ color: 'inherit', textDecoration: 'none' }}>
-                        {w.title}
-                      </Link>
-                    </strong>
-                    <div style={{ fontSize: '12px', color: '#886255', marginTop: '4px' }}>
-                      📍 {w.location}
-                    </div>
+        <section className="org-agenda" aria-labelledby="agenda-title">
+          <h2 id="agenda-title">Danh sách workshop <span aria-live="polite">{visibleWorkshops.length}</span></h2>
+          <div className="org-filters" role="search" aria-label="Lọc workshop">
+            <label>Tìm workshop
+              <input type="search" placeholder="Tên workshop hoặc địa điểm" value={query} onChange={(event) => setQuery(event.target.value)} />
+            </label>
+            <label>Trạng thái
+              <select value={status} onChange={(event) => setStatus(event.target.value)}>
+                <option value="">Tất cả trạng thái</option>
+                {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            <button type="button" className="btn-secondary" disabled={!query && !status} onClick={() => {
+              setQuery('');
+              setStatus('');
+            }}>Xóa bộ lọc</button>
+          </div>
+          {visibleWorkshops.length === 0 && <p className="workshop-empty">Không tìm thấy workshop phù hợp.</p>}
+          {visibleWorkshops.map((w) => {
+            const start = parseUtcDate(w.start_at);
+            const end = parseUtcDate(w.end_at);
+            return (
+              <article className="org-event" key={w.workshop_id}>
+                <div className="org-event__main">
+                  <div className="org-date" aria-hidden="true">
+                    <span>Tháng {start ? monthFormat.format(start) : '—'}</span>
+                    <strong>{start ? dayFormat.format(start) : '—'}</strong>
+                  </div>
+                  <div className="org-event__info">
+                    <span className={`status-tag status-tag--${w.status}`}>{statusLabels[w.status] || w.status}</span>
+                    <h3><Link to={`/workshops/${w.workshop_id}`}>{w.title}</Link></h3>
+                    <p>{start && end ? scheduleFormat.formatRange(start, end) : 'Chưa có lịch'}</p>
+                    <p>{w.location}</p>
                     {w.rejection_reason && w.status === 'draft' && (
-                      <div
-                        style={{
-                          marginTop: '6px',
-                          padding: '6px 10px',
-                          background: '#fff5f5',
-                          borderRadius: '6px',
-                          border: '1px solid #fed7d7',
-                          color: '#c53030',
-                          fontSize: '12px',
-                        }}
-                      >
-                        ⚠️ <strong>Lý do từ chối:</strong> {w.rejection_reason}
-                      </div>
+                      <p className="org-rejection"><strong>Lý do từ chối:</strong> {w.rejection_reason}</p>
                     )}
-                  </td>
-
-                  <td style={{ padding: '14px 16px' }}>
-                    <span className={`status-tag status-tag--${w.status}`}>
-                      {w.status.toUpperCase()}
-                    </span>
-                  </td>
-
-                  <td style={{ padding: '14px 16px' }}>
-                    <div>
-                      <strong>{w.confirmed_count || 0}</strong> / {w.quota} chính thức
-                    </div>
-                    {w.waitlist_count > 0 && (
-                      <div style={{ fontSize: '11px', color: '#c2410c', marginTop: '2px' }}>
-                        +{w.waitlist_count} đang chờ
-                      </div>
-                    )}
-                  </td>
-
-                  <td style={{ padding: '14px 16px', fontSize: '12px' }}>
-                    <div>{new Date(w.start_at).toLocaleString('vi-VN')}</div>
-                    <div style={{ color: '#886255' }}>đến {new Date(w.end_at).toLocaleTimeString('vi-VN')}</div>
-                  </td>
-
-                  <td style={{ padding: '14px 16px' }}>
-                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                      {w.status === 'draft' && (
-                        <>
-                          <button
-                            type="button"
-                            className="btn-secondary"
-                            style={{ fontSize: '12px', padding: '5px 10px' }}
-                            onClick={() => openEditModal(w)}
-                          >
-                            Sửa
-                          </button>
-                          <button
-                            type="button"
-                            className="home-page__primary-button"
-                            style={{ fontSize: '12px', padding: '5px 10px' }}
-                            onClick={() => openSubmitApprovalConfirm(w)}
-                            disabled={isProcessing}
-                          >
-                            Gửi duyệt
-                          </button>
-                        </>
-                      )}
-
+                  </div>
+                  <div className="org-capacity">
+                    <span>Chỗ đã đăng ký</span>
+                    <strong>{w.confirmed_count || 0} / {w.quota}</strong>
+                    <progress aria-label="Chỗ đã đăng ký" value={w.confirmed_count || 0} max={w.quota || 1} />
+                    {w.waitlist_count > 0 && <small>{w.waitlist_count} đang chờ</small>}
+                  </div>
+                </div>
+                <div className="org-event__actions">
+                  {w.status === 'draft' && (
+                    <>
                       <button
                         type="button"
                         className="btn-secondary"
-                        style={{ fontSize: '12px', padding: '5px 10px' }}
-                        onClick={() => openAttendeesModal(w)}
+                        onClick={() => openEditModal(w)}
                       >
-                        Người đăng ký
+                        Sửa
                       </button>
-
-                      {(w.status === 'published' || w.status === 'completed') && (
-                        <button
-                          type="button"
-                          className="btn-secondary"
-                          style={{ fontSize: '12px', padding: '5px 10px' }}
-                          onClick={() => openAttendanceModal(w)}
-                        >
-                          Điểm danh ({w.attended_count || 0})
-                        </button>
-                      )}
-
                       <button
                         type="button"
-                        className="btn-secondary"
-                        style={{ fontSize: '12px', padding: '5px 10px' }}
-                        onClick={() => openSurveyModal(w)}
+                        className="home-page__primary-button"
+                        onClick={() => openSubmitApprovalConfirm(w)}
+                        disabled={isProcessing}
                       >
-                        Khảo sát
+                        Gửi duyệt
                       </button>
+                    </>
+                  )}
 
-                      {(w.status === 'draft' || w.status === 'pending' || w.status === 'published') && (
-                        <button
-                          type="button"
-                          className="btn-danger-outline"
-                          style={{ fontSize: '12px', padding: '5px 10px' }}
-                          onClick={() => {
-                            setSelectedWorkshop(w);
-                            setCancelReason('Ban tổ chức hủy sự kiện do thay đổi kế hoạch');
-                            setShowCancelModal(true);
-                          }}
-                        >
-                          Hủy
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => openAttendeesModal(w)}
+                  >
+                    Người đăng ký
+                  </button>
+
+                  {(w.status === 'published' || w.status === 'completed') && (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => openAttendanceModal(w)}
+                    >
+                      Điểm danh ({w.attended_count || 0})
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => openSurveyModal(w)}
+                  >
+                    Khảo sát
+                  </button>
+
+                  {(w.status === 'draft' || w.status === 'pending' || w.status === 'published') && (
+                    <button
+                      type="button"
+                      className="btn-danger-outline"
+                      onClick={() => {
+                        setSelectedWorkshop(w);
+                        setCancelReason('Ban tổ chức hủy sự kiện do thay đổi kế hoạch');
+                        setShowCancelModal(true);
+                      }}
+                    >
+                      Hủy
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </section>
       )}
 
       {/* Confirmation Dialog Gửi duyệt Workshop */}
@@ -466,115 +507,14 @@ function OrganizerWorkshopsPage() {
         isOpen={showCreateModal}
         onClose={() => !isProcessing && setShowCreateModal(false)}
         title="Tạo Workshop Mới"
-        subtitle="Khởi tạo bản nháp sự kiện với đầy đủ thông tin thời gian và số lượng"
-        size="lg"
+        subtitle="Thiết lập nội dung và lịch trước khi gửi xét duyệt."
+        size="xl"
+        className="workshop-draft-modal"
       >
-        <form onSubmit={handleCreateSubmit}>
-          <div className="form-group">
-            <label>Tiêu đề Workshop *</label>
-            <input
-              type="text"
-              value={formData.title}
-              onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-              placeholder="Ví dụ: Hội thảo An toàn thông tin và AI trong doanh nghiệp"
-              required
-            />
-          </div>
+        <form className="workshop-draft" onSubmit={handleCreateSubmit}>
+          <WorkshopDraftFields data={formData} onChange={handleWorkshopFieldChange} />
 
-          <div className="form-group">
-            <label>Mô tả chi tiết</label>
-            <textarea
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              placeholder="Nội dung tổng quan, mục tiêu bài giảng, diễn giả..."
-              rows="3"
-            />
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-            <div className="form-group">
-              <label>Địa điểm tổ chức *</label>
-              <input
-                type="text"
-                value={formData.location}
-                onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label>Giới hạn số lượng chỗ (Quota) *</label>
-              <input
-                type="number"
-                min="1"
-                value={formData.quota}
-                onChange={(e) => setFormData({ ...formData, quota: e.target.value })}
-                required
-              />
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-            <div className="form-group">
-              <label>Thời gian bắt đầu sự kiện *</label>
-              <input
-                type="datetime-local"
-                value={formData.start_at}
-                onChange={(e) => setFormData({ ...formData, start_at: e.target.value })}
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label>Thời gian kết thúc sự kiện *</label>
-              <input
-                type="datetime-local"
-                value={formData.end_at}
-                onChange={(e) => setFormData({ ...formData, end_at: e.target.value })}
-                required
-              />
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-            <div className="form-group">
-              <label>Thời gian mở đăng ký *</label>
-              <input
-                type="datetime-local"
-                value={formData.registration_open_at}
-                onChange={(e) => setFormData({ ...formData, registration_open_at: e.target.value })}
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label>Thời gian đóng đăng ký *</label>
-              <input
-                type="datetime-local"
-                value={formData.registration_close_at}
-                onChange={(e) => setFormData({ ...formData, registration_close_at: e.target.value })}
-                required
-              />
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-            <div className="form-group">
-              <label>Bắt đầu mở cổng Check-in</label>
-              <input
-                type="datetime-local"
-                value={formData.checkin_start_at}
-                onChange={(e) => setFormData({ ...formData, checkin_start_at: e.target.value })}
-              />
-            </div>
-            <div className="form-group">
-              <label>Đóng cổng Check-in</label>
-              <input
-                type="datetime-local"
-                value={formData.checkin_end_at}
-                onChange={(e) => setFormData({ ...formData, checkin_end_at: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div className="modal-actions" style={{ marginTop: '24px' }}>
+          <div className="workshop-draft__actions">
             <button
               type="button"
               className="btn-secondary"
@@ -606,93 +546,13 @@ function OrganizerWorkshopsPage() {
         onClose={() => !isProcessing && setShowEditModal(false)}
         title={`Chỉnh sửa Workshop #${selectedWorkshop?.workshop_id}`}
         subtitle={`Sự kiện: ${selectedWorkshop?.title}`}
-        size="lg"
+        size="xl"
+        className="workshop-draft-modal"
       >
-        <form onSubmit={handleEditSubmit}>
-          <div className="form-group">
-            <label>Tiêu đề Workshop *</label>
-            <input
-              type="text"
-              value={formData.title}
-              onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-              required
-            />
-          </div>
+        <form className="workshop-draft" onSubmit={handleEditSubmit}>
+          <WorkshopDraftFields data={formData} onChange={handleWorkshopFieldChange} />
 
-          <div className="form-group">
-            <label>Mô tả chi tiết</label>
-            <textarea
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              rows="3"
-            />
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-            <div className="form-group">
-              <label>Địa điểm *</label>
-              <input
-                type="text"
-                value={formData.location}
-                onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label>Giới hạn số lượng chỗ (Quota) *</label>
-              <input
-                type="number"
-                min="1"
-                value={formData.quota}
-                onChange={(e) => setFormData({ ...formData, quota: e.target.value })}
-                required
-              />
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-            <div className="form-group">
-              <label>Thời gian bắt đầu *</label>
-              <input
-                type="datetime-local"
-                value={formData.start_at}
-                onChange={(e) => setFormData({ ...formData, start_at: e.target.value })}
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label>Thời gian kết thúc *</label>
-              <input
-                type="datetime-local"
-                value={formData.end_at}
-                onChange={(e) => setFormData({ ...formData, end_at: e.target.value })}
-                required
-              />
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-            <div className="form-group">
-              <label>Thời gian mở đăng ký *</label>
-              <input
-                type="datetime-local"
-                value={formData.registration_open_at}
-                onChange={(e) => setFormData({ ...formData, registration_open_at: e.target.value })}
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label>Thời gian đóng đăng ký *</label>
-              <input
-                type="datetime-local"
-                value={formData.registration_close_at}
-                onChange={(e) => setFormData({ ...formData, registration_close_at: e.target.value })}
-                required
-              />
-            </div>
-          </div>
-
-          <div className="modal-actions" style={{ marginTop: '24px' }}>
+          <div className="workshop-draft__actions">
             <button
               type="button"
               className="btn-secondary"
@@ -732,12 +592,12 @@ function OrganizerWorkshopsPage() {
             <p>Đang tải danh sách người đăng ký...</p>
           </div>
         ) : attendeesList.length === 0 ? (
-          <p style={{ margin: '30px 0', textAlign: 'center', color: '#7a5b50' }}>Hiện chưa có lượt đăng ký nào cho Workshop này.</p>
+          <p style={{ margin: '30px 0', textAlign: 'center', color: 'var(--muted)' }}>Hiện chưa có lượt đăng ký nào cho Workshop này.</p>
         ) : (
           <div className="table-responsive" style={{ maxHeight: '420px', overflowY: 'auto', margin: '16px 0' }}>
             <table className="custom-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
-                <tr style={{ background: '#fbf4f0', textAlign: 'left' }}>
+                <tr style={{ background: 'var(--surface-soft)', textAlign: 'left' }}>
                   <th style={{ padding: '10px 12px' }}>Mã vé</th>
                   <th style={{ padding: '10px 12px' }}>Họ và tên</th>
                   <th style={{ padding: '10px 12px' }}>Email</th>
@@ -748,7 +608,7 @@ function OrganizerWorkshopsPage() {
               </thead>
               <tbody>
                 {attendeesList.map((a) => (
-                  <tr key={a.registration_id} style={{ borderBottom: '1px solid #f2e6e0' }}>
+                  <tr key={a.registration_id} style={{ borderBottom: '1px solid var(--border)' }}>
                     <td style={{ padding: '10px 12px' }}><code>REG-{a.registration_id}</code></td>
                     <td style={{ padding: '10px 12px' }}><strong>{a.user_name}</strong></td>
                     <td style={{ padding: '10px 12px' }}>{a.user_email}</td>
@@ -789,12 +649,12 @@ function OrganizerWorkshopsPage() {
             <p>Đang tải dữ liệu điểm danh...</p>
           </div>
         ) : attendanceRecords.length === 0 ? (
-          <p style={{ margin: '30px 0', textAlign: 'center', color: '#7a5b50' }}>Chưa có người tham gia nào thực hiện điểm danh.</p>
+          <p style={{ margin: '30px 0', textAlign: 'center', color: 'var(--muted)' }}>Chưa có người tham gia nào thực hiện điểm danh.</p>
         ) : (
           <div className="table-responsive" style={{ maxHeight: '420px', overflowY: 'auto', margin: '16px 0' }}>
             <table className="custom-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
-                <tr style={{ background: '#fbf4f0', textAlign: 'left' }}>
+                <tr style={{ background: 'var(--surface-soft)', textAlign: 'left' }}>
                   <th style={{ padding: '10px 12px' }}>Mã điểm danh</th>
                   <th style={{ padding: '10px 12px' }}>Người tham gia</th>
                   <th style={{ padding: '10px 12px' }}>Email</th>
@@ -804,7 +664,7 @@ function OrganizerWorkshopsPage() {
               </thead>
               <tbody>
                 {attendanceRecords.map((att) => (
-                  <tr key={att.attendance_id} style={{ borderBottom: '1px solid #f2e6e0' }}>
+                  <tr key={att.attendance_id} style={{ borderBottom: '1px solid var(--border)' }}>
                     <td style={{ padding: '10px 12px' }}><code>ATT-{att.attendance_id}</code></td>
                     <td style={{ padding: '10px 12px' }}><strong>{att.user_name}</strong></td>
                     <td style={{ padding: '10px 12px' }}>{att.user_email}</td>
@@ -844,30 +704,32 @@ function OrganizerWorkshopsPage() {
             <p>Đang tải kết quả khảo sát...</p>
           </div>
         ) : !surveyData ? (
-          <p style={{ margin: '30px 0', textAlign: 'center', color: '#7a5b50' }}>Không có dữ liệu khảo sát.</p>
+          <p style={{ margin: '30px 0', textAlign: 'center', color: 'var(--muted)' }}>Không có dữ liệu khảo sát.</p>
+        ) : surveyData.total_surveys === 0 ? (
+          <p style={{ margin: '30px 0', textAlign: 'center', color: 'var(--muted)' }}>Chưa có phản hồi khảo sát.</p>
         ) : (
           <div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '20px' }}>
-              <div style={{ padding: '16px', background: '#fdf7f4', borderRadius: '10px', border: '1px solid #ebdcd5' }}>
-                <span style={{ fontSize: '13px', color: '#886255' }}>Điểm đánh giá trung bình:</span>
-                <h3 style={{ fontSize: '32px', color: '#c2410c', margin: '6px 0', fontWeight: '800' }}>
-                  {surveyData.average_rating || 0} <span style={{ fontSize: '18px', color: '#886255', fontWeight: 'normal' }}>/ 5.0 ★</span>
+              <div style={{ padding: '16px', background: 'var(--surface-soft)', borderRadius: '10px', border: '1px solid var(--border)' }}>
+                <span style={{ fontSize: '13px', color: 'var(--muted)' }}>Điểm đánh giá trung bình:</span>
+                <h3 style={{ fontSize: '32px', color: 'var(--berry)', margin: '6px 0', fontWeight: '800' }}>
+                  {surveyData.average_rating} <span style={{ fontSize: '18px', color: 'var(--muted)', fontWeight: 'normal' }}>/ 5.0 ★</span>
                 </h3>
               </div>
               <div style={{ padding: '16px', background: '#f0f9ff', borderRadius: '10px', border: '1px solid #bae6fd' }}>
                 <span style={{ fontSize: '13px', color: '#0369a1' }}>Tổng số phiếu khảo sát:</span>
                 <h3 style={{ fontSize: '32px', color: '#0284c7', margin: '6px 0', fontWeight: '800' }}>
-                  {surveyData.total_surveys || 0} <span style={{ fontSize: '18px', color: '#0369a1', fontWeight: 'normal' }}>phiếu</span>
+                  {surveyData.total_surveys} <span style={{ fontSize: '18px', color: '#0369a1', fontWeight: 'normal' }}>phiếu</span>
                 </h3>
               </div>
             </div>
 
             {surveyData.rating_distribution && (
-              <div style={{ marginBottom: '16px', padding: '12px 16px', background: '#fafafa', borderRadius: '8px', border: '1px solid #ebdcd5' }}>
-                <span style={{ fontSize: '12px', color: '#886255', fontWeight: 'bold' }}>Phân bố đánh giá:</span>
+              <div style={{ marginBottom: '16px', padding: '12px 16px', background: '#fafafa', borderRadius: '8px', border: '1px solid var(--border)' }}>
+                <span style={{ fontSize: '12px', color: 'var(--muted)', fontWeight: 'bold' }}>Phân bố đánh giá:</span>
                 <div style={{ display: 'flex', gap: '8px', marginTop: '6px', flexWrap: 'wrap' }}>
                   {[5, 4, 3, 2, 1].map((star) => (
-                    <span key={star} style={{ fontSize: '12px', background: '#fff', padding: '3px 10px', borderRadius: '6px', border: '1px solid #e2d2ca' }}>
+                    <span key={star} style={{ fontSize: '12px', background: '#fff', padding: '3px 10px', borderRadius: '6px', border: '1px solid var(--border)' }}>
                       {star} ★: <strong>{surveyData.rating_distribution[star] || 0}</strong>
                     </span>
                   ))}
@@ -875,23 +737,23 @@ function OrganizerWorkshopsPage() {
               </div>
             )}
 
-            <h4 style={{ margin: '0 0 10px', color: '#3d2b24' }}>Danh sách ý kiến đóng góp từ người tham dự:</h4>
+            <h4 style={{ margin: '0 0 10px', color: 'var(--ink)' }}>Danh sách ý kiến đóng góp từ người tham dự:</h4>
             {(() => {
               const items = surveyData.surveys || surveyData.feedbacks || [];
               if (items.length === 0) {
-                return <p style={{ color: '#7a5b50', fontSize: '13px', margin: '14px 0' }}>Chưa có ý kiến nhận xét chi tiết nào.</p>;
+                return <p style={{ color: 'var(--muted)', fontSize: '13px', margin: '14px 0' }}>Chưa có ý kiến nhận xét chi tiết nào.</p>;
               }
               return (
                 <div style={{ maxHeight: '250px', overflowY: 'auto' }}>
                   {items.map((fb, idx) => (
-                    <div key={fb.survey_id || idx} style={{ padding: '12px', background: '#fbf8f6', borderRadius: '8px', border: '1px solid #ebdcd5', marginBottom: '8px', fontSize: '13px' }}>
+                    <div key={fb.survey_id || idx} style={{ padding: '12px', background: 'var(--surface-soft)', borderRadius: '8px', border: '1px solid var(--border)', marginBottom: '8px', fontSize: '13px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                         <strong>{fb.user_name || 'Người tham gia'} - {fb.rating} ★</strong>
-                        <span style={{ fontSize: '11px', color: '#886255' }}>
+                        <span style={{ fontSize: '11px', color: 'var(--muted)' }}>
                           {fb.submitted_at ? new Date(fb.submitted_at).toLocaleString('vi-VN') : ''}
                         </span>
                       </div>
-                      <p style={{ margin: 0, color: '#4a3832', lineHeight: '1.4' }}>"{fb.feedback || 'Không có ghi chú'}"</p>
+                      <p style={{ margin: 0, color: 'var(--ink)', lineHeight: '1.4' }}>"{fb.feedback || 'Không có ghi chú'}"</p>
                     </div>
                   ))}
                 </div>

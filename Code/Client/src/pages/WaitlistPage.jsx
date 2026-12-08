@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import ChristmasOrnament from '../components/ChristmasOrnament';
+import ChristmasSnowcap from '../components/ChristmasSnowcap';
 import Modal from '../components/ui/Modal';
 import { useToast } from '../context/useToast';
 import { cancelRegistration, getMyRegistrations } from '../services/registrationService';
@@ -98,9 +100,13 @@ function WaitlistPage() {
 
   return (
     <div className="waitlist-page">
-      <div className="waitlist-page__header">
+      <div className="waitlist-page__header christmas-banner">
+        <ChristmasSnowcap />
         <div>
-          <h1>Danh sách chờ của bạn</h1>
+          <div className="christmas-banner__title">
+            <h1>Danh sách chờ của bạn</h1>
+            <ChristmasOrnament name="hourglass" label="Lắc đồng hồ cát" />
+          </div>
           <p className="waitlist-page__subtitle">
             Theo dõi vị trí hàng đợi. Khi có người hủy vé chính thức, hệ thống sẽ tự động đôn người đầu danh sách lên vé chính thức.
           </p>
@@ -131,7 +137,7 @@ function WaitlistPage() {
           {/* ── Hàng đợi còn hoạt động ── */}
           {activeEntries.length > 0 && (
             <section>
-              <h2 style={{ fontSize: '15px', fontWeight: '700', color: '#4a3832', marginBottom: '12px' }}>
+              <h2 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--ink)', marginBottom: '12px' }}>
                 Đang chờ ({activeEntries.length})
               </h2>
               <div className="waitlist-list" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -150,7 +156,7 @@ function WaitlistPage() {
                       </h3>
                       <p>📍 <strong>Địa điểm:</strong> {item.workshop_location}</p>
                       <p>🕒 <strong>Thời gian sự kiện:</strong> {new Date(item.workshop_start_at).toLocaleString('vi-VN')}</p>
-                      <p style={{ fontSize: '12px', color: '#886255' }}>
+                      <p style={{ fontSize: '12px', color: 'var(--muted)' }}>
                         📅 Ghi danh hàng đợi lúc: {new Date(item.registered_at).toLocaleString('vi-VN')}
                       </p>
                     </div>
@@ -177,7 +183,7 @@ function WaitlistPage() {
           {/* ── Hàng đợi đã hết hạn (workshop kết thúc) ── */}
           {expiredEntries.length > 0 && (
             <section>
-              <h2 style={{ fontSize: '15px', fontWeight: '700', color: '#886255', marginBottom: '12px' }}>
+              <h2 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--muted)', marginBottom: '12px' }}>
                 Đã kết thúc ({expiredEntries.length})
               </h2>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -185,7 +191,7 @@ function WaitlistPage() {
                   <div
                     className="waitlist-entry-card"
                     key={item.registration_id}
-                    style={{ opacity: 0.65, background: '#fdf7f4' }}
+                    style={{ opacity: 0.65, background: 'var(--surface-soft)' }}
                   >
                     <div className="waitlist-entry-position">
                       <span className="queue-number" style={{ color: '#a0837a' }}>#{item.waitlist_position}</span>
@@ -193,7 +199,7 @@ function WaitlistPage() {
                     </div>
 
                     <div className="waitlist-entry-details">
-                      <h3 style={{ color: '#7a5b50' }}>
+                      <h3 style={{ color: 'var(--muted)' }}>
                         <Link to={`/workshops/${item.workshop_id}`} style={{ color: 'inherit', textDecoration: 'none' }}>
                           {item.workshop_title}
                         </Link>

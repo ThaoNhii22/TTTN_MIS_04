@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import workshopCovers from '../assets/workshop-covers.webp';
+import ChristmasOrnament from '../components/ChristmasOrnament';
+import ChristmasSnowcap from '../components/ChristmasSnowcap';
 import ErrorState from '../components/ui/ErrorState';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/useToast';
 import { getWorkshops } from '../services/workshopService';
-import { formatDateTime, getWorkshopLifecycle } from '../utils/workshopStatus';
+import { formatDateTime } from '../utils/dateUtils';
+import { getWorkshopLifecycle, isRegistrationOpen } from '../utils/workshopStatus';
+import './WorkshopPage.css';
 
 function WorkshopPage() {
   const { role } = useAuth();
@@ -17,6 +22,17 @@ function WorkshopPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [reloadKey, setReloadKey] = useState(0);
   const [currentTime, setCurrentTime] = useState(() => Date.now());
+  const queryStatus = statusFilter === 'all' || statusFilter === 'completed' ? null : statusFilter;
+  const visibleWorkshops = workshops.map((workshop) => ({
+    workshop,
+    registrationOpen: isRegistrationOpen(workshop, currentTime),
+    lifecycle: getWorkshopLifecycle(workshop, currentTime),
+  })).filter(({ workshop, lifecycle, registrationOpen }) => {
+    if (statusFilter === 'all') return true;
+    if (statusFilter === 'completed') return lifecycle.phase === 'completed';
+    if (statusFilter === 'published') return registrationOpen;
+    return workshop.status === statusFilter;
+  });
 
   // Tự động cập nhật mốc thời gian (15s/lần), dọn timer khi unmount
   useEffect(() => {
@@ -33,19 +49,15 @@ function WorkshopPage() {
       setHasError(false);
       try {
         const params = {};
-        if (statusFilter !== 'all') {
-          params.status = statusFilter;
+        if (queryStatus) {
+          params.status = queryStatus;
         }
         if (appliedSearch.trim()) {
           params.search = appliedSearch.trim();
         }
         const data = await getWorkshops(params);
         if (!ignore) {
-          // Lọc bỏ các workshop test (tiêu đề bắt đầu bằng "TEST")
-          const filtered = data.filter(
-            (w) => !w.title?.trim().toUpperCase().match(/^(TEST|Exception Test|Functional Test|Workshop Test|CONCURRENCY)/i)
-          );
-          setWorkshops(filtered);
+          setWorkshops(data);
         }
       } catch (err) {
         console.error('Error fetching workshops:', err);
@@ -63,7 +75,7 @@ function WorkshopPage() {
     return () => {
       ignore = true;
     };
-  }, [statusFilter, appliedSearch, reloadKey, toast]);
+  }, [queryStatus, appliedSearch, reloadKey, toast]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -71,24 +83,27 @@ function WorkshopPage() {
   };
 
   return (
-    <section className="workshop-page">
-      <div className="workshop-page__hero">
+    <section className="workshop-page" style={{ '--workshop-covers': `url("${workshopCovers}")` }}>
+      <header className="workshop-page__hero christmas-banner">
+        <ChristmasSnowcap />
         <div>
           <h1>Khám phá Workshop</h1>
           <p>
-            Tìm kiếm những Workshop phù hợp với kỹ năng, đam mê và định hướng phát triển của bạn.
+            Tìm workshop theo chủ đề hoặc địa điểm và xem số chỗ còn lại trước khi đăng ký.
           </p>
         </div>
-      </div>
+        <ChristmasOrnament name="tree" label="Lắc cây thông Giáng Sinh" />
+      </header>
 
-      <div className="workshop-toolbar">
+      <div className="workshop-toolbar" role="group" aria-label="Tìm và lọc workshop">
         <form className="workshop-search" onSubmit={handleSearchSubmit}>
-          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
             <circle cx="11" cy="11" r="6.5" stroke="currentColor" strokeWidth="1.8" />
             <path d="M16 16L20 20" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
           </svg>
           <input
             type="text"
+            aria-label="Tìm theo tiêu đề hoặc địa điểm"
             placeholder="Tìm theo tiêu đề hoặc địa điểm..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -100,6 +115,7 @@ function WorkshopPage() {
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           className="filter-select"
+          aria-label="Trạng thái workshop"
         >
           <option value="all">Tất cả trạng thái</option>
           <option value="published">Đang mở</option>
@@ -114,8 +130,8 @@ function WorkshopPage() {
         </select>
       </div>
 
-      <div className="workshop-page__result">
-        {loading ? 'Đang tải...' : `${workshops.length} Workshop`}
+      <div className="workshop-page__result" role="status">
+        {loading ? 'Đang tải...' : !hasError && <><strong>{visibleWorkshops.length}</strong> Workshop</>}
       </div>
 
       {loading ? (
@@ -129,7 +145,7 @@ function WorkshopPage() {
           message="Đã có lỗi xảy ra khi kết nối đến máy chủ. Vui lòng kiểm tra lại mạng hoặc thử lại."
           onRetry={() => setReloadKey((k) => k + 1)}
         />
-      ) : workshops.length === 0 ? (
+      ) : visibleWorkshops.length === 0 ? (
         <div className="workshop-empty">
           <div className="workshop-empty__icon">W</div>
           <h2>Không tìm thấy Workshop nào</h2>
@@ -137,16 +153,15 @@ function WorkshopPage() {
         </div>
       ) : (
         <div className="workshop-grid">
-          {workshops.map((w) => {
-            const lifecycle = getWorkshopLifecycle(w, currentTime);
+          {visibleWorkshops.map(({ workshop: w, lifecycle, registrationOpen }) => {
             const fillPercent = Math.min(100, Math.round((w.confirmed_count / w.quota) * 100));
             const remaining = Math.max(0, w.quota - w.confirmed_count);
 
             return (
               <article className="workshop-card" key={w.workshop_id}>
-                <div className="workshop-card__cover">
+                <div className="workshop-card__cover" data-cover={w.workshop_id % 4}>
                   <span className={`status-tag ${lifecycle.badgeClass}`}>{lifecycle.label}</span>
-                  {!lifecycle.isEnded && w.is_full && (
+                  {registrationOpen && w.is_full && (
                     <span className="status-tag status-tag--full">Đã hết chỗ</span>
                   )}
                 </div>
@@ -155,16 +170,16 @@ function WorkshopPage() {
                   <h2>{w.title}</h2>
                   <p className="workshop-card__description">{w.description}</p>
 
-                  <div className="workshop-card__meta">
+                  <dl className="workshop-card__meta">
                     <div>
-                      <span>Thời gian:</span>
-                      <span>{formatDateTime(w.start_at)}</span>
+                      <dt>Thời gian</dt>
+                      <dd>{formatDateTime(w.start_at, false)}</dd>
                     </div>
                     <div>
-                      <span>Địa điểm:</span>
-                      <span>{w.location}</span>
+                      <dt>Địa điểm</dt>
+                      <dd>{w.location || 'Chưa cập nhật'}</dd>
                     </div>
-                  </div>
+                  </dl>
 
                   <div className="workshop-card__quota">
                     <div className="workshop-card__quota-header">
@@ -176,12 +191,12 @@ function WorkshopPage() {
                       <span style={{ width: `${fillPercent}%` }} />
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '6px', fontSize: '11px', color: '#7a5b50' }}>
-                      <span>{w.is_full ? 'Hàng đợi' : `Còn ${remaining} chỗ`}</span>
-                      {w.waitlist_count > 0 && (
-                        <span>{w.waitlist_count} người chờ</span>
-                      )}
-                    </div>
+                    {registrationOpen && (
+                      <div className="workshop-card__availability">
+                        <span>{w.is_full ? 'Hàng đợi' : `Còn ${remaining} chỗ`}</span>
+                        {w.waitlist_count > 0 && <span>{w.waitlist_count} người chờ</span>}
+                      </div>
+                    )}
                   </div>
 
                   <Link to={`/workshops/${w.workshop_id}`} className="workshop-card__button">

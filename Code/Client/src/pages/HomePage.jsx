@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import ChristmasSnowcap from '../components/ChristmasSnowcap';
+import ChristmasSleigh from '../components/ChristmasSleigh';
 import ErrorState from '../components/ui/ErrorState';
 import { useAuth } from '../context/AuthContext';
 import { getDashboardStats } from '../services/dashboardService';
@@ -102,8 +104,9 @@ function HomePage() {
 
   return (
     <section className="home-page">
-      <div className="home-page__header">
-        <div>
+      <div className="home-page__header home-page__header--christmas christmas-banner">
+        <ChristmasSnowcap />
+        <div className="home-page__intro">
           <h1>
             Xin chào, {user?.full_name || 'Bạn'}
           </h1>
@@ -131,6 +134,7 @@ function HomePage() {
             </Link>
           )}
         </div>
+        <ChristmasSleigh />
       </div>
 
       {/* Featured Statistics & Cards */}
@@ -168,7 +172,7 @@ function HomePage() {
               <span className="dashboard-card__label">Trạng thái Workshop</span>
             </div>
             <h2>Chưa có workshop sắp tới</h2>
-            <p style={{ color: '#7a5b50', fontSize: '13px', margin: '12px 0' }}>
+            <p style={{ color: 'var(--muted)', fontSize: '13px', margin: '12px 0' }}>
               Hiện chưa có workshop nào sắp diễn ra. Hãy theo dõi danh sách để cập nhật sự kiện mới nhất.
             </p>
             <Link to="/workshops" className="dashboard-card__link">
@@ -236,7 +240,10 @@ function HomePage() {
 
         <div className="shortcut-grid">
           {role === 'participant' && (
-            <Link to="/check-in" className="shortcut-card">
+            <Link to="/check-in" className="shortcut-card shortcut-card--scan">
+              <svg className="shortcut-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                <path d="M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4M5 12h14" />
+              </svg>
               <div>
                 <h3>Mã QR Điểm danh</h3>
                 <p>Quét hoặc nhập mã điểm danh</p>
@@ -245,7 +252,11 @@ function HomePage() {
             </Link>
           )}
 
-          <Link to="/workshops" className="shortcut-card">
+          <Link to="/workshops" className="shortcut-card shortcut-card--discover">
+            <svg className="shortcut-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+              <circle cx="12" cy="12" r="8" />
+              <path d="m15.5 8.5-2 5-5 2 2-5z" />
+            </svg>
             <div>
               <h3>Khám phá Workshop</h3>
               <p>Xem các Workshop đang mở</p>
@@ -254,7 +265,10 @@ function HomePage() {
           </Link>
 
           {role === 'participant' && (
-            <Link to="/my-tickets" className="shortcut-card">
+            <Link to="/my-tickets" className="shortcut-card shortcut-card--tickets">
+              <svg className="shortcut-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                <path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM15 7v3m0 3v3" />
+              </svg>
               <div>
                 <h3>Vé của tôi</h3>
                 <p>Xem mã QR và trạng thái đăng ký</p>
@@ -264,7 +278,11 @@ function HomePage() {
           )}
 
           {role === 'organizer' && (
-            <Link to="/organizer/workshops" className="shortcut-card">
+            <Link to="/organizer/workshops" className="shortcut-card shortcut-card--manage">
+              <svg className="shortcut-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                <rect x="4" y="6" width="16" height="14" rx="2" />
+                <path d="M8 4v4m8-4v4M4 11h16m-11 5 2 2 4-4" />
+              </svg>
               <div>
                 <h3>Quản lý Workshop</h3>
                 <p>Tạo mới, điểm danh, khảo sát</p>
@@ -274,7 +292,11 @@ function HomePage() {
           )}
 
           {role === 'admin' && (
-            <Link to="/admin/reviews" className="shortcut-card">
+            <Link to="/admin/reviews" className="shortcut-card shortcut-card--review">
+              <svg className="shortcut-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                <rect x="5" y="5" width="14" height="16" rx="2" />
+                <path d="M9 3h6v4H9zM8 14l3 3 5-6" />
+              </svg>
               <div>
                 <h3>Xét duyệt sự kiện</h3>
                 <p>Phê duyệt các Workshop chờ duyệt</p>

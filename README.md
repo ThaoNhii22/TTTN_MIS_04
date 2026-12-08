@@ -19,7 +19,7 @@ Hệ thống Quản lý Workshop Nội Bộ hỗ trợ giải quyết bài toán
 - **Mô hình**: Client – Server (RESTful API)
 - **Frontend**: React 19, Vite 8, React Router 7, Axios, QR Code Scanner (`html5-qrcode`).
 - **Backend**: Python 3.12, FastAPI, SQLAlchemy 2.0 (ORM), Pydantic v2, PyJWT.
-- **Cơ sở dữ liệu**: Hỗ trợ đồng thời SQLite cục bộ (`tttn_mis_04.db`) và MySQL (`pymysql`). Hệ thống tự động fallback sang SQLite nếu chưa cài MySQL.
+- **Cơ sở dữ liệu**: Mặc định dùng SQLite cục bộ (`tttn_mis_04.db`). Đặt `DATABASE_URL` để dùng MySQL. Backend báo lỗi khởi động nếu cơ sở dữ liệu đã chọn không khả dụng.
 - **Bảo mật**:
   - Xác thực JWT Bearer Token với thuật toán HS256.
   - Phân quyền theo vai trò (Role-Based Access Control - RBAC).
@@ -82,13 +82,18 @@ cd Code/Server
 # 2. Cài đặt dependency (nếu máy mới)
 pip install -r requirements.txt
 
-# 3. Khởi chạy Backend Server
+# 3. Tạo Code/Server/.env từ .env.example và điền SECRET_KEY riêng
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+
+# 4. Khởi chạy Backend Server
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 - **Backend API**: `http://127.0.0.1:8000`
 - **Swagger Interactive API Docs**: `http://127.0.0.1:8000/docs`
 - **ReDoc**: `http://127.0.0.1:8000/redoc`
+
+Thời gian workshop được lưu theo UTC. Client gửi giờ nhập kèm múi giờ và hiển thị theo múi giờ trình duyệt. API diễn giải các mốc cũ thiếu múi giờ là UTC. Với dữ liệu từng nhập dưới dạng giờ địa phương, hãy đối chiếu lịch gốc trước khi hiệu chỉnh các bản ghi.
 
 *(Tùy chọn) Để khởi tạo lại dữ liệu mẫu sạch từ đầu:*
 ```bash

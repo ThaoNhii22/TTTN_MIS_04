@@ -1,7 +1,14 @@
 from datetime import datetime
 from typing import Optional
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from app.core.datetime_utils import normalize_to_utc_naive
 from app.schemas.user import UserResponse
+
+
+WORKSHOP_TIME_FIELDS = (
+    "start_at", "end_at", "registration_open_at", "registration_close_at",
+    "checkin_start_at", "checkin_end_at",
+)
 
 
 class WorkshopBase(BaseModel):
@@ -17,6 +24,8 @@ class WorkshopBase(BaseModel):
     checkin_end_at: datetime = Field(..., description="Thời điểm kết thúc check-in")
 
 class WorkshopCreate(WorkshopBase):
+    _normalize_times = field_validator(*WORKSHOP_TIME_FIELDS)(normalize_to_utc_naive)
+
     @model_validator(mode="after")
     def validate_times(self):
         if self.end_at <= self.start_at:
@@ -44,6 +53,15 @@ class WorkshopUpdate(BaseModel):
     quota: Optional[int] = Field(None, gt=0)
     checkin_start_at: Optional[datetime] = None
     checkin_end_at: Optional[datetime] = None
+
+    _normalize_times = field_validator(*WORKSHOP_TIME_FIELDS)(normalize_to_utc_naive)
+
+    @field_validator("title", "quota", "start_at", "end_at", "checkin_start_at", "checkin_end_at")
+    @classmethod
+    def reject_explicit_null(cls, value):
+        if value is None:
+            raise ValueError("Trường này không thể để trống.")
+        return value
 
 
 class WorkshopReview(BaseModel):

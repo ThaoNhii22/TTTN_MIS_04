@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 from typing import Optional
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
@@ -19,12 +18,20 @@ def process_checkin(
     current_user: User,
     ip_address: Optional[str] = None,
 ) -> Attendance:
+    qr_payload = (checkin_in.qr_payload or "").strip()
+    is_ticket_qr = qr_payload.startswith("TTTN_MIS_04|")
+    if current_user.role == "participant" and (checkin_in.registration_id is not None or is_ticket_qr):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Người tham gia không có quyền điểm danh bằng mã vé. Vui lòng sử dụng mã điểm danh của sự kiện.",
+        )
+
     # Tìm Workshop tương ứng
     workshop: Optional[Workshop] = None
     if checkin_in.workshop_id:
         workshop = db.query(Workshop).filter(Workshop.workshop_id == checkin_in.workshop_id).first()
-    elif checkin_in.qr_payload and checkin_in.qr_payload.strip().startswith("TTTN_MIS_04|"):
-        parts = checkin_in.qr_payload.strip().split("|")
+    elif is_ticket_qr:
+        parts = qr_payload.split("|")
         if len(parts) >= 2:
             try:
                 ws_id = int(parts[1])
@@ -44,20 +51,20 @@ def process_checkin(
             detail="Workshop không tồn tại trên hệ thống.",
         )
 
-    # BR-05: Kiểm soát thời gian điểm danh (hỗ trợ cả Local Time và UTC)
-    is_valid_time, is_early, is_late = is_within_window(
+    # BR-05: Kiểm soát thời gian điểm danh theo UTC.
+    _, is_early, is_late = is_within_window(
         workshop.checkin_start_at,
         workshop.checkin_end_at,
     )
     if is_early:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Chưa đến giờ điểm danh, cổng check-in mở lúc {workshop.checkin_start_at.strftime('%H:%M %d/%m/%Y')}.",
+            detail=f"Chưa đến giờ điểm danh, cổng check-in mở lúc {workshop.checkin_start_at.strftime('%H:%M %d/%m/%Y')} UTC.",
         )
     if is_late:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Đã hết thời gian điểm danh, cổng check-in đóng lúc {workshop.checkin_end_at.strftime('%H:%M %d/%m/%Y')}.",
+            detail=f"Đã hết thời gian điểm danh, cổng check-in đóng lúc {workshop.checkin_end_at.strftime('%H:%M %d/%m/%Y')} UTC.",
         )
 
     now = get_now()
@@ -82,21 +89,15 @@ def process_checkin(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Lượt đăng ký này không thuộc về Workshop đã chọn.",
             )
-        # Kiểm tra bảo mật: Participant chỉ được check-in cho chính mình
-        if current_user.role == "participant" and target_registration.user_id != current_user.user_id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Bạn không có quyền điểm danh cho người khác, người tham gia chỉ được điểm danh cho chính mình.",
-            )
         if current_user.role == "organizer" and workshop.organizer_id != current_user.user_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Bạn không có quyền quản lý điểm danh cho Workshop của người khác.",
             )
 
-    elif checkin_in.qr_payload:
+    elif qr_payload:
         # Điểm danh bằng QR Payload format: TTTN_MIS_04|{workshop_id}|{registration_id}|{email} hoặc checkin_code
-        parts = checkin_in.qr_payload.strip().split("|")
+        parts = qr_payload.split("|")
         if len(parts) >= 3 and parts[0] == "TTTN_MIS_04":
             ws_id = int(parts[1])
             reg_id = int(parts[2])
@@ -119,12 +120,6 @@ def process_checkin(
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail="Không tìm thấy lượt đăng ký theo mã QR.",
                 )
-            # Kiểm tra bảo mật khi Participant tự quét QR của người khác
-            if current_user.role == "participant" and target_registration.user_id != current_user.user_id:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Bạn không có quyền điểm danh cho người khác, người tham gia chỉ được điểm danh cho chính mình.",
-                )
             if current_user.role == "organizer" and workshop.organizer_id != current_user.user_id:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
@@ -132,7 +127,7 @@ def process_checkin(
                 )
         else:
             # QR chứa mã checkin_code của Workshop
-            if checkin_in.qr_payload.strip() != workshop.checkin_code:
+            if qr_payload != workshop.checkin_code:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="Mã QR điểm danh không chính xác.",

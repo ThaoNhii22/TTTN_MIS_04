@@ -1,8 +1,35 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import ChristmasOrnament from '../components/ChristmasOrnament';
+import ChristmasSnowcap from '../components/ChristmasSnowcap';
 import ErrorState from '../components/ui/ErrorState';
+import WorkshopReports from '../components/WorkshopReports';
 import { useAuth } from '../context/AuthContext';
 import { getDashboardStats } from '../services/dashboardService';
+import './DashboardPage.css';
+
+const number = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
+
+function DashboardMetric({ label, value, max = 100, unit = '%', variant, children }) {
+  const progress = Math.min(100, Math.max(0, value / max * 100));
+
+  return (
+    <article className={['dashboard-page__metric', variant && `dashboard-page__metric--${variant}`].filter(Boolean).join(' ')}>
+      <div className="dashboard-page__metric-copy">
+        <h2>{label}</h2>
+        <strong>{number.format(value)}<small>{unit}</small></strong>
+        <p>{children}</p>
+      </div>
+      <svg className="dashboard-page__metric-chart" viewBox="0 0 84 84" aria-hidden="true" focusable="false">
+        <circle className="dashboard-page__metric-track" cx="42" cy="42" r="34" />
+        {progress > 0 && (
+          <circle className="dashboard-page__metric-progress" cx="42" cy="42" r="34"
+            pathLength="100" strokeDasharray={`${progress} 100`} transform="rotate(-90 42 42)" />
+        )}
+      </svg>
+    </article>
+  );
+}
 
 function DashboardPage() {
   const { role } = useAuth();
@@ -34,7 +61,7 @@ function DashboardPage() {
     };
   }, [reloadKey]);
 
-  if (loading) {
+  if (loading && !stats) {
     return (
       <div className="state-card state-card--loading" style={{ margin: '80px auto', textAlign: 'center' }}>
         <div className="state-card__spinner" />
@@ -55,58 +82,45 @@ function DashboardPage() {
 
   return (
     <section className="dashboard-page">
-      <div className="home-page__header">
+      <header className="dashboard-page__heading christmas-banner">
+        <ChristmasSnowcap />
         <div>
-          <h1>Bảng Điều khiển và Chỉ số KPI</h1>
-          <p className="home-page__subtitle">
+          <div className="christmas-banner__title">
+            <h1>Dashboard workshop</h1>
+            <ChristmasOrnament name="star" label="Lắc sao Giáng Sinh" />
+          </div>
+          <p>
             {role === 'admin'
-              ? 'Tổng hợp số liệu toàn diện hệ thống quản lý Workshop nội bộ theo thời gian thực.'
-              : 'Tổng hợp số liệu hiệu quả và tỷ lệ tham dự của các Workshop do bạn tổ chức.'}
+              ? 'Theo dõi đăng ký, tham dự và phản hồi của toàn bộ workshop.'
+              : 'Theo dõi đăng ký, tham dự và phản hồi của các workshop bạn tổ chức.'}
           </p>
         </div>
 
-        <button type="button" className="btn-secondary" onClick={() => setReloadKey((k) => k + 1)}>
-          Cập nhật số liệu
+        <button type="button" className="btn-secondary dashboard-page__refresh" disabled={loading}
+          onClick={() => setReloadKey((k) => k + 1)}>
+          <span aria-hidden="true">↻</span>
+          {loading ? 'Đang cập nhật…' : 'Cập nhật số liệu'}
         </button>
+      </header>
+
+      <div className="dashboard-page__metrics">
+        <DashboardMetric label="Tỷ lệ lấp đầy" value={stats.average_fill_rate}>
+          Chỗ đã xác nhận trên tổng sức chứa.
+        </DashboardMetric>
+        <DashboardMetric label="Tỷ lệ tham dự" value={stats.average_attendance_rate} variant="attendance">
+          {number.format(stats.total_attended)} người điểm danh trên {number.format(stats.total_confirmed)} vé chính thức.
+        </DashboardMetric>
+        <DashboardMetric label="Điểm hài lòng trung bình" value={stats.average_satisfaction_score} max={5} unit="/ 5" variant="survey">
+          Điểm khảo sát sau workshop.
+        </DashboardMetric>
       </div>
 
-      {/* Top Level 3 KPI Metric Cards */}
-      <div className="kpi-cards-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', marginBottom: '28px' }}>
-        <div className="kpi-card" style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #ebdcd5' }}>
-          <div>
-            <span style={{ fontSize: '13px', color: '#886255', fontWeight: 'bold' }}>TỶ LỆ LẤP ĐẦY</span>
-          </div>
-          <h2 style={{ fontSize: '36px', color: '#c2410c', margin: '12px 0 6px' }}>{stats.average_fill_rate}%</h2>
-          <p style={{ fontSize: '12px', color: '#7a5b50', margin: 0 }}>
-            Tổng chỗ đã xác nhận trên tổng sức chứa của các Workshop.
-          </p>
-        </div>
-
-        <div className="kpi-card" style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #ebdcd5' }}>
-          <div>
-            <span style={{ fontSize: '13px', color: '#886255', fontWeight: 'bold' }}>TỶ LỆ THAM DỰ THỰC TẾ</span>
-          </div>
-          <h2 style={{ fontSize: '36px', color: '#2b6cb0', margin: '12px 0 6px' }}>{stats.average_attendance_rate}%</h2>
-          <p style={{ fontSize: '12px', color: '#7a5b50', margin: 0 }}>
-            {stats.total_attended} người đã điểm danh trên tổng số {stats.total_confirmed} vé chính thức.
-          </p>
-        </div>
-
-        <div className="kpi-card" style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #ebdcd5' }}>
-          <div>
-            <span style={{ fontSize: '13px', color: '#886255', fontWeight: 'bold' }}>ĐIỂM HÀI LÒNG TRUNG BÌNH</span>
-          </div>
-          <h2 style={{ fontSize: '36px', color: '#d97706', margin: '12px 0 6px' }}>{stats.average_satisfaction_score} / 5.0</h2>
-          <p style={{ fontSize: '12px', color: '#7a5b50', margin: 0 }}>
-            Khảo sát đánh giá trải nghiệm thực tế từ người tham dự sau workshop.
-          </p>
-        </div>
-      </div>
+      <WorkshopReports reports={stats.workshop_reports ?? []} />
 
       {/* Workshop & Registration Breakdown */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px', marginBottom: '28px' }}>
+      <div className="dashboard-page__breakdown">
         {/* Workshop status distribution */}
-        <div style={{ background: '#fff', padding: '20px', borderRadius: '12px', border: '1px solid #ebdcd5' }}>
+        <div className="dashboard-page__panel dashboard-page__panel--workshops">
           <h3 style={{ fontSize: '16px', marginBottom: '16px' }}>Cơ cấu Trạng thái Workshop: Tổng số {stats.total_workshops}</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -133,7 +147,7 @@ function DashboardPage() {
         </div>
 
         {/* Registration distribution */}
-        <div style={{ background: '#fff', padding: '20px', borderRadius: '12px', border: '1px solid #ebdcd5' }}>
+        <div className="dashboard-page__panel dashboard-page__panel--registrations">
           <h3 style={{ fontSize: '16px', marginBottom: '16px' }}>Tổng hợp Đăng ký: Tổng số {stats.total_registrations}</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -149,7 +163,7 @@ function DashboardPage() {
               <strong style={{ color: '#b7791f' }}>{stats.total_waitlist}</strong>
             </div>
             {role === 'admin' && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #ebdcd5', paddingTop: '10px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: '10px' }}>
                 <span>Tổng người dùng nội bộ</span>
                 <strong>{stats.total_users}</strong>
               </div>
@@ -159,12 +173,12 @@ function DashboardPage() {
       </div>
 
       {/* Recent Workshops Activity */}
-      <div style={{ background: '#fff', borderRadius: '12px', border: '1px solid #ebdcd5', padding: '20px' }}>
+      <div className="dashboard-page__panel">
         <h3 style={{ fontSize: '16px', marginBottom: '16px' }}>Các Workshop Gần Đây</h3>
         <div className="table-responsive">
           <table className="custom-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
-              <tr style={{ background: '#fbf4f0', textAlign: 'left', borderBottom: '1px solid #ebdcd5' }}>
+              <tr style={{ background: 'var(--surface-soft)', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
                 <th style={{ padding: '10px 14px' }}>Tiêu đề Workshop</th>
                 <th style={{ padding: '10px 14px' }}>Trạng thái</th>
                 <th style={{ padding: '10px 14px' }}>Đã đăng ký / Giới hạn</th>
@@ -174,7 +188,7 @@ function DashboardPage() {
             </thead>
             <tbody>
               {stats.recent_workshops.map((w) => (
-                <tr key={w.workshop_id} style={{ borderBottom: '1px solid #f2e6e0' }}>
+                <tr key={w.workshop_id} style={{ borderBottom: '1px solid var(--border)' }}>
                   <td style={{ padding: '10px 14px' }}>
                     <strong>
                       <Link to={`/workshops/${w.workshop_id}`} style={{ color: 'inherit', textDecoration: 'none' }}>

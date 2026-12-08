@@ -32,6 +32,18 @@ export async function getMeApi() {
   return response.data;
 }
 
+export async function updateProfileApi(profile) {
+  const response = await api.patch('/auth/me', profile);
+  return response.data;
+}
+
+export async function changePasswordApi(currentPassword, newPassword) {
+  await api.put('/auth/me/password', {
+    current_password: currentPassword,
+    new_password: newPassword,
+  });
+}
+
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY);
 }

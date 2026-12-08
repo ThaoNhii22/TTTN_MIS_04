@@ -1,0 +1,155 @@
+.dashboard-page {
+  color: var(--ink);
+  --dashboard-accent: var(--berry);
+  --dashboard-muted: var(--muted);
+  --dashboard-border: var(--border);
+}
+
+.dashboard-page__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: clamp(19px, 3vw, 34px);
+  margin-bottom: 21px;
+  border: 1px solid var(--border);
+  border-radius: 23px;
+  background: radial-gradient(ellipse at top right, var(--surface-muted), transparent 64%), var(--surface-soft);
+}
+
+.dashboard-page__heading p {
+  max-width: 58ch;
+  margin: 9px 0 0;
+  color: var(--dashboard-muted);
+  font-size: 0.94rem;
+  line-height: 1.55;
+}
+
+.dashboard-page .dashboard-page__refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 11px;
+  font-weight: 750;
+}
+
+.dashboard-page__refresh span {
+  font-size: 1.12rem;
+  line-height: 1;
+}
+
+.dashboard-page__metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+  margin-bottom: 26px;
+}
+
+.dashboard-page__breakdown {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+  margin-bottom: 26px;
+}
+
+.dashboard-page .table-responsive {
+  overflow-x: auto;
+}
+
+.dashboard-page__metric {
+  --metric-accent: var(--berry);
+  --metric-tint: var(--surface-muted);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(9px, 2vw, 18px);
+  padding: clamp(13px, 2vw, 20px);
+  border: 1px solid var(--dashboard-border);
+  border-top: 3px solid var(--metric-accent);
+  border-radius: 18px;
+  background: linear-gradient(150deg, var(--metric-tint), #fff 80%);
+}
+
+.dashboard-page__metric-copy {
+  display: grid;
+  gap: 7px;
+}
+
+.dashboard-page__metric-chart {
+  display: block;
+  width: clamp(54px, 7.5vw, 82px);
+  height: auto;
+  fill: none;
+  stroke-width: 8;
+}
+
+.dashboard-page__metric-track {
+  stroke: color-mix(in srgb, var(--metric-accent) 14%, white);
+}
+
+.dashboard-page__metric-progress {
+  stroke: var(--metric-accent);
+  stroke-linecap: round;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-page__metric-progress {
+    animation: dashboard-metric-draw 2.2s cubic-bezier(.25, .55, .34, 1);
+    transition: stroke-dasharray 350ms ease;
+  }
+}
+
+@keyframes dashboard-metric-draw {
+  from {
+    stroke-dasharray: 0 100;
+    stroke-opacity: 0;
+  }
+}
+
+.dashboard-page__metric--attendance {
+  --metric-accent: #77501f;
+  --metric-tint: #f9e9cc;
+}
+
+.dashboard-page__metric--survey {
+  --metric-accent: #386251;
+  --metric-tint: #e6f0e8;
+}
+
+.dashboard-page__metric h2 {
+  margin: 0;
+  color: var(--dashboard-muted);
+  font-size: 0.86rem;
+  font-weight: 750;
+}
+
+.dashboard-page__metric strong {
+  color: var(--metric-accent);
+  font-size: clamp(1.9rem, 4vw, 2.6rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  line-height: 1.15;
+}
+
+.dashboard-page__metric strong small {
+  margin-left: 2px;
+  font-size: 0.5em;
+  letter-spacing: 0;
+}
+
+.dashboard-page__metric p {
+  margin: 0;
+  color: var(--dashboard-muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.dashboard-page__panel {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--dashboard-border);
+  border-radius: 18px;
+  background: #fffdfa;
+}

@@ -171,3 +171,12 @@ export function getWorkshopLifecycle(workshop, nowCurrent = new Date()) {
     isUpcoming: true,
   };
 }
+
+export function isRegistrationOpen(workshop, now) {
+  if (workshop.status !== 'published' || workshop.is_ended) return false;
+  const opens = parseUtcDate(workshop.registration_open_at);
+  const closes = parseUtcDate(workshop.registration_close_at || workshop.start_at);
+  const ends = parseUtcDate(workshop.end_at);
+  if (!closes) return false;
+  return (!opens || now >= opens.getTime()) && now <= closes.getTime() && (!ends || now < ends.getTime());
+}

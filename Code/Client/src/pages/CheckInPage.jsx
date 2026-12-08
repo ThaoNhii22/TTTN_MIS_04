@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import ChristmasOrnament from '../components/ChristmasOrnament';
+import ChristmasSnowcap from '../components/ChristmasSnowcap';
 import { Html5Qrcode } from 'html5-qrcode';
 import QRCode from 'qrcode';
 import Modal from '../components/ui/Modal';
@@ -97,8 +99,8 @@ function CheckInPage() {
     };
   }, []);
 
-  const handleExecuteCheckIn = async (codeToVerify) => {
-    const code = (codeToVerify || manualCode).trim();
+  const handleExecuteCheckIn = async (codeToVerify, method) => {
+    const code = codeToVerify.trim();
     if (!code) {
       toast.warning('Vui lòng nhập hoặc quét Mã điểm danh Sự kiện.');
       return;
@@ -108,13 +110,9 @@ function CheckInPage() {
     setCheckInResult(null);
 
     try {
-      const payload = {
-        qr_payload: code.includes('|') ? code : null,
-        checkin_code: !code.includes('|') ? code : null,
-        checkin_method: code.includes('|') ? 'qr' : 'manual',
-      };
+      const payload = code.includes('|') ? { qr_payload: code } : { checkin_code: code };
 
-      const result = await checkInParticipant(payload);
+      const result = await checkInParticipant({ ...payload, checkin_method: method });
       setCheckInResult(result);
       setManualCode('');
       toast.success(
@@ -144,7 +142,7 @@ function CheckInPage() {
           html5QrCode.stop().then(() => {
             setIsScannerActive(false);
             html5QrCodeRef.current = null;
-            handleExecuteCheckIn(decodedText);
+            handleExecuteCheckIn(decodedText, 'qr');
           });
         },
         () => {}
@@ -189,18 +187,23 @@ function CheckInPage() {
     <div className="checkin-page">
       {isOrganizerOrAdmin ? (
         <>
-          <div className="checkin-page__header">
+          <div className="checkin-page__header christmas-banner">
+            <ChristmasSnowcap />
             <div>
-              <h1>Cổng Quản lý Điểm danh Sự kiện</h1>
+              <div className="christmas-banner__title">
+                <h1>Cổng Quản lý Điểm danh Sự kiện</h1>
+                <ChristmasOrnament name="scan" label="Lắc icon khung quét QR" />
+              </div>
               <p className="checkin-page__subtitle">
-                Trình chiếu Mã QR điểm danh sự kiện lên máy chiếu, hoặc sử dụng máy quét hỗ trợ người tham gia (BR-04, BR-05).
+                Chiếu mã QR điểm danh tại sự kiện hoặc dùng máy quét để hỗ trợ người tham gia.
               </p>
             </div>
 
-            <div className="checkin-toggle-group">
+            <div className="checkin-toggle-group" role="group" aria-label="Chế độ điểm danh">
               <button
                 type="button"
                 className={`checkin-toggle-btn ${organizerMode === 'display' ? 'active' : ''}`}
+                aria-pressed={organizerMode === 'display'}
                 onClick={() => {
                   stopQrScanner();
                   setOrganizerMode('display');
@@ -211,6 +214,7 @@ function CheckInPage() {
               <button
                 type="button"
                 className={`checkin-toggle-btn ${organizerMode === 'scanner' ? 'active' : ''}`}
+                aria-pressed={organizerMode === 'scanner'}
                 onClick={() => setOrganizerMode('scanner')}
               >
                 Máy quét hỗ trợ
@@ -244,36 +248,27 @@ function CheckInPage() {
                   <p>Khi Workshop của bạn được Quản trị viên duyệt và công bố, mã QR điểm danh sẽ xuất hiện tại đây.</p>
                 </div>
               ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '24px', marginTop: '20px' }}>
+                <div className="checkin-event-grid">
                   {organizedWorkshops.map((ws) => (
                     <div
                       key={ws.workshop_id}
-                      style={{
-                        background: '#fff',
-                        borderRadius: '12px',
-                        border: '1px solid #ebdcd5',
-                        padding: '20px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        boxShadow: '0 2px 8px rgba(74, 56, 50, 0.04)',
-                      }}
+                      className="checkin-event-card"
                     >
                       <div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                           <span className={`status-tag status-tag--${ws.status}`}>
                             {ws.status === 'published' ? 'Đã công bố' : 'Đã kết thúc'}
                           </span>
-                          <span style={{ fontSize: '12px', color: '#886255', fontWeight: '500' }}>
+                          <span style={{ fontSize: '12px', color: 'var(--muted)', fontWeight: '500' }}>
                             Đã điểm danh: <strong>{ws.attended_count || 0}</strong> / {ws.confirmed_count || 0}
                           </span>
                         </div>
 
-                        <h3 style={{ fontSize: '16px', color: '#3d2b24', marginBottom: '8px', lineHeight: '1.4' }}>
+                        <h3 style={{ fontSize: '16px', color: 'var(--ink)', marginBottom: '8px', lineHeight: '1.4' }}>
                           {ws.title}
                         </h3>
 
-                        <div style={{ fontSize: '12px', color: '#7a5b50', marginBottom: '14px', lineHeight: '1.6' }}>
+                        <div style={{ fontSize: '12px', color: 'var(--muted)', marginBottom: '14px', lineHeight: '1.6' }}>
                           <p>📍 <strong>Địa điểm:</strong> {ws.location || 'Chưa cập nhật'}</p>
                           <p>🕒 <strong>Thời gian sự kiện:</strong> {new Date(ws.start_at).toLocaleString('vi-VN')}</p>
                           <p>⏱️ <strong>Giờ mở check-in:</strong> {new Date(ws.checkin_start_at).toLocaleTimeString('vi-VN')} - {new Date(ws.checkin_end_at).toLocaleTimeString('vi-VN')}</p>
@@ -282,7 +277,7 @@ function CheckInPage() {
                         {/* QR Code display */}
                         <div
                           style={{
-                            background: '#fdf7f4',
+                            background: 'var(--surface-soft)',
                             borderRadius: '10px',
                             border: '1px dashed #e4c4b6',
                             padding: '16px',
@@ -290,7 +285,7 @@ function CheckInPage() {
                             marginBottom: '16px',
                           }}
                         >
-                          <p style={{ fontSize: '11px', fontWeight: 'bold', color: '#886255', marginBottom: '8px', letterSpacing: '0.5px' }}>
+                          <p style={{ fontSize: '11px', fontWeight: 'bold', color: 'var(--muted)', marginBottom: '8px', letterSpacing: '0.5px' }}>
                             MÃ QR ĐIỂM DANH SỰ KIỆN:
                           </p>
 
@@ -298,7 +293,7 @@ function CheckInPage() {
                             <img
                               src={workshopQrCodes[ws.workshop_id]}
                               alt={`QR Code ${ws.title}`}
-                              style={{ width: '180px', height: '180px', borderRadius: '8px', border: '1px solid #ebdcd5', margin: '0 auto', display: 'block' }}
+                              style={{ width: '180px', height: '180px', borderRadius: '8px', border: '1px solid var(--border)', margin: '0 auto', display: 'block' }}
                             />
                           ) : (
                             <div style={{ width: '180px', height: '180px', margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff' }}>
@@ -306,9 +301,9 @@ function CheckInPage() {
                             </div>
                           )}
 
-                          <div style={{ marginTop: '10px', background: '#fff', padding: '6px 12px', borderRadius: '6px', border: '1px solid #ebdcd5', display: 'inline-block' }}>
-                            <span style={{ fontSize: '11px', color: '#886255' }}>Mã check-in: </span>
-                            <code style={{ fontSize: '13px', fontWeight: 'bold', color: '#e98f73' }}>
+                          <div style={{ marginTop: '10px', background: '#fff', padding: '6px 12px', borderRadius: '6px', border: '1px solid var(--border)', display: 'inline-block' }}>
+                            <span style={{ fontSize: '11px', color: 'var(--muted)' }}>Mã check-in: </span>
+                            <code style={{ fontSize: '13px', fontWeight: 'bold', color: 'var(--berry-hover)' }}>
                               {ws.checkin_code}
                             </code>
                           </div>
@@ -341,9 +336,9 @@ function CheckInPage() {
           ) : (
             /* Chế độ Scanner hỗ trợ cho BTC */
             <div className="checkin-scanner-tab" style={{ maxWidth: '540px', margin: '20px auto 0' }}>
-              <div className="scanner-card" style={{ background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #ebdcd5' }}>
+              <div className="scanner-card">
                 <h2 style={{ fontSize: '18px', marginBottom: '8px' }}>Máy quét hỗ trợ điểm danh (Ban Tổ Chức)</h2>
-                <p style={{ color: '#7a5b50', fontSize: '13px', marginBottom: '20px' }}>
+                <p style={{ color: 'var(--muted)', fontSize: '13px', marginBottom: '20px' }}>
                   Dùng camera để hỗ trợ quét mã hoặc nhập mã điểm danh thủ công giúp người tham gia.
                 </p>
 
@@ -379,7 +374,7 @@ function CheckInPage() {
                   ) : (
                     <button
                       type="button"
-                      style={{ width: '100%', padding: '10px', marginTop: '10px', borderRadius: '8px', border: '1px solid #ebdcd5', background: '#fdf7f4', color: '#7a5b50', cursor: 'pointer' }}
+                      style={{ width: '100%', padding: '10px', marginTop: '10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface-soft)', color: 'var(--muted)', cursor: 'pointer' }}
                       onClick={stopQrScanner}
                     >
                       Dừng Camera
@@ -390,7 +385,7 @@ function CheckInPage() {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    handleExecuteCheckIn();
+                    handleExecuteCheckIn(manualCode, 'manual');
                   }}
                 >
                   <div className="form-group">
@@ -401,7 +396,7 @@ function CheckInPage() {
                       onChange={(e) => setManualCode(e.target.value)}
                       placeholder="Ví dụ: WS-CHECKIN-ERP2026"
                       required
-                      style={{ width: '100%', padding: '10px 12px', borderRadius: '6px', border: '1px solid #ebdcd5' }}
+                      style={{ width: '100%', padding: '10px 12px', borderRadius: '6px', border: '1px solid var(--border)' }}
                     />
                   </div>
 
@@ -428,7 +423,7 @@ function CheckInPage() {
           >
             {selectedWorkshopForProjection && (
               <div style={{ textAlign: 'center' }}>
-                <p style={{ fontSize: '13px', color: '#7a5b50', marginBottom: '16px' }}>
+                <p style={{ fontSize: '13px', color: 'var(--muted)', marginBottom: '16px' }}>
                   📍 {selectedWorkshopForProjection.location} | 🕒 {new Date(selectedWorkshopForProjection.start_at).toLocaleString('vi-VN')}
                 </p>
 
@@ -437,9 +432,9 @@ function CheckInPage() {
                     background: '#fff',
                     padding: '20px',
                     borderRadius: '12px',
-                    border: '2px solid #e98f73',
+                    border: '2px solid var(--berry-hover)',
                     display: 'inline-block',
-                    boxShadow: '0 4px 16px rgba(233, 143, 115, 0.15)',
+                    boxShadow: '0 4px 16px rgba(var(--berry-rgb), 0.15)',
                     margin: '0 auto',
                   }}
                 >
@@ -453,9 +448,9 @@ function CheckInPage() {
                 </div>
 
                 <div style={{ marginTop: '20px' }}>
-                  <p style={{ fontSize: '13px', color: '#886255', marginBottom: '4px' }}>Hoặc nhập Mã điểm danh trên ứng dụng:</p>
-                  <div style={{ background: '#fdf7f4', padding: '10px 20px', borderRadius: '8px', border: '1px solid #ebdcd5', display: 'inline-block' }}>
-                    <code style={{ fontSize: '22px', fontWeight: 'bold', color: '#e98f73', letterSpacing: '2px' }}>
+                  <p style={{ fontSize: '13px', color: 'var(--muted)', marginBottom: '4px' }}>Hoặc nhập Mã điểm danh trên ứng dụng:</p>
+                  <div style={{ background: 'var(--surface-soft)', padding: '10px 20px', borderRadius: '8px', border: '1px solid var(--border)', display: 'inline-block' }}>
+                    <code style={{ fontSize: '22px', fontWeight: 'bold', color: 'var(--berry-hover)', letterSpacing: '2px' }}>
                       {selectedWorkshopForProjection.checkin_code}
                     </code>
                   </div>
@@ -486,12 +481,12 @@ function CheckInPage() {
             {loadingAttendanceList ? (
               <div style={{ padding: '30px', textAlign: 'center' }}>Đang tải danh sách...</div>
             ) : attendanceList.length === 0 ? (
-              <p style={{ padding: '20px', textAlign: 'center', color: '#886255' }}>Chưa có ai điểm danh cho sự kiện này.</p>
+              <p style={{ padding: '20px', textAlign: 'center', color: 'var(--muted)' }}>Chưa có ai điểm danh cho sự kiện này.</p>
             ) : (
-              <div style={{ maxHeight: '380px', overflowY: 'auto', border: '1px solid #ebdcd5', borderRadius: '8px' }}>
+              <div style={{ maxHeight: '380px', overflowY: 'auto', border: '1px solid var(--border)', borderRadius: '8px' }}>
                 <table className="custom-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead>
-                    <tr style={{ background: '#fbf4f0', textAlign: 'left', borderBottom: '1px solid #ebdcd5' }}>
+                    <tr style={{ background: 'var(--surface-soft)', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
                       <th style={{ padding: '10px 12px' }}>Họ tên</th>
                       <th style={{ padding: '10px 12px' }}>Email</th>
                       <th style={{ padding: '10px 12px' }}>Thời điểm quét</th>
@@ -500,7 +495,7 @@ function CheckInPage() {
                   </thead>
                   <tbody>
                     {attendanceList.map((item) => (
-                      <tr key={item.attendance_id} style={{ borderBottom: '1px solid #f2e6e0' }}>
+                      <tr key={item.attendance_id} style={{ borderBottom: '1px solid var(--border)' }}>
                         <td style={{ padding: '10px 12px' }}><strong>{item.user_name}</strong></td>
                         <td style={{ padding: '10px 12px', fontSize: '13px' }}>{item.user_email}</td>
                         <td style={{ padding: '10px 12px', fontSize: '13px' }}>{new Date(item.checkin_at).toLocaleString('vi-VN')}</td>
@@ -528,11 +523,15 @@ function CheckInPage() {
       ) : (
         /* Giao diện dành cho Participant */
         <>
-          <div className="checkin-page__header">
+          <div className="checkin-page__header christmas-banner">
+            <ChristmasSnowcap />
             <div>
-              <h1>Điểm danh Sự kiện</h1>
+              <div className="christmas-banner__title">
+                <h1>Điểm danh Sự kiện</h1>
+                <ChristmasOrnament name="scan" label="Lắc icon khung quét QR" />
+              </div>
               <p className="checkin-page__subtitle">
-                Quét mã QR do Ban Tổ Chức chiếu tại sự kiện hoặc nhập Mã điểm danh Workshop (BR-04, BR-05).
+                Quét mã QR do ban tổ chức chiếu tại sự kiện hoặc nhập mã điểm danh workshop.
               </p>
             </div>
           </div>
@@ -551,9 +550,9 @@ function CheckInPage() {
 
           {/* Camera Scanner & Manual Workshop Checkin Code Form */}
           <div className="checkin-scanner-tab" style={{ marginTop: '20px' }}>
-            <div className="scanner-card" style={{ maxWidth: '540px', margin: '0 auto', background: '#fff', padding: '24px', borderRadius: '12px', border: '1px solid #ebdcd5' }}>
+            <div className="scanner-card scanner-card--participant">
               <h2 style={{ fontSize: '18px', marginBottom: '8px' }}>Quét mã QR Sự kiện hoặc Nhập mã điểm danh</h2>
-              <p style={{ color: '#7a5b50', fontSize: '13px', marginBottom: '20px' }}>
+              <p style={{ color: 'var(--muted)', fontSize: '13px', marginBottom: '20px' }}>
                 Quét mã QR do Ban Tổ Chức chiếu tại sự kiện bằng Camera, hoặc nhập chuỗi Mã điểm danh của Sự kiện.
               </p>
 
@@ -600,7 +599,7 @@ function CheckInPage() {
                   <button
                     type="button"
                     id="btn-stop-qr-scanner"
-                    style={{ width: '100%', padding: '10px', marginTop: '10px', borderRadius: '8px', border: '1px solid #ebdcd5', background: '#fdf7f4', color: '#7a5b50', cursor: 'pointer', fontWeight: '500' }}
+                    style={{ width: '100%', padding: '10px', marginTop: '10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface-soft)', color: 'var(--muted)', cursor: 'pointer', fontWeight: '500' }}
                     onClick={stopQrScanner}
                   >
                     Dừng Camera
@@ -609,15 +608,15 @@ function CheckInPage() {
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', margin: '16px 0' }}>
-                <div style={{ flex: 1, height: '1px', background: '#ebdcd5' }} />
+                <div style={{ flex: 1, height: '1px', background: 'var(--border)' }} />
                 <span style={{ fontSize: '12px', color: '#a08070', fontWeight: '500' }}>HOẶC NHẬP THỦ CÔNG</span>
-                <div style={{ flex: 1, height: '1px', background: '#ebdcd5' }} />
+                <div style={{ flex: 1, height: '1px', background: 'var(--border)' }} />
               </div>
 
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  handleExecuteCheckIn();
+                  handleExecuteCheckIn(manualCode, 'manual');
                 }}
               >
                 <div className="form-group">
@@ -628,7 +627,7 @@ function CheckInPage() {
                     onChange={(e) => setManualCode(e.target.value)}
                     placeholder="Ví dụ: WS-CHECKIN-ERP2026"
                     required
-                    style={{ width: '100%', padding: '10px 12px', borderRadius: '6px', border: '1px solid #ebdcd5' }}
+                    style={{ width: '100%', padding: '10px 12px', borderRadius: '6px', border: '1px solid var(--border)' }}
                   />
                 </div>
 
@@ -653,12 +652,12 @@ function CheckInPage() {
             </div>
 
             {attendanceLogs.length === 0 ? (
-              <p style={{ color: '#7a5b50', fontSize: '14px' }}>Chưa có bản ghi điểm danh nào.</p>
+              <p style={{ color: 'var(--muted)', fontSize: '14px' }}>Chưa có bản ghi điểm danh nào.</p>
             ) : (
-              <div className="table-responsive" style={{ background: '#fff', borderRadius: '8px', border: '1px solid #ebdcd5', overflow: 'hidden' }}>
+              <div className="table-responsive" style={{ background: '#fff', borderRadius: '8px', border: '1px solid var(--border)', overflow: 'hidden' }}>
                 <table className="custom-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead>
-                    <tr style={{ background: '#fbf4f0', textAlign: 'left', borderBottom: '1px solid #ebdcd5' }}>
+                    <tr style={{ background: 'var(--surface-soft)', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
                       <th style={{ padding: '12px 16px' }}>Mã điểm danh</th>
                       <th style={{ padding: '12px 16px' }}>Sự kiện</th>
                       <th style={{ padding: '12px 16px' }}>Phương thức</th>
@@ -668,7 +667,7 @@ function CheckInPage() {
                   </thead>
                   <tbody>
                     {attendanceLogs.map((log) => (
-                      <tr key={log.attendance_id} style={{ borderBottom: '1px solid #f2e6e0' }}>
+                      <tr key={log.attendance_id} style={{ borderBottom: '1px solid var(--border)' }}>
                         <td style={{ padding: '12px 16px' }}><code>ATT-{log.attendance_id}</code></td>
                         <td style={{ padding: '12px 16px' }}><strong>{log.workshop_title}</strong></td>
                         <td style={{ padding: '12px 16px' }}>

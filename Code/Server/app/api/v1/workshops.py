@@ -1,9 +1,9 @@
-from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.datetime_utils import to_utc
 from app.core.deps import (
     get_client_ip,
     get_current_user,
@@ -25,6 +25,7 @@ from app.services.workshop_service import (
     cancel_workshop,
     create_workshop,
     get_workshop_stats,
+    registration_lock,
     review_workshop,
     submit_workshop_for_approval,
     update_workshop,
@@ -33,15 +34,13 @@ from app.services.workshop_service import (
 router = APIRouter(prefix="/workshops", tags=["Quản lý Workshop (Workshops)"])
 
 
-def _to_utc(dt: Optional[datetime]) -> Optional[datetime]:
-    if dt is None:
-        return None
-    if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
+def can_manage_workshop(user: Optional[User], workshop: Workshop) -> bool:
+    return user is not None and user.status == "active" and (
+        user.role == "admin" or (user.role == "organizer" and workshop.organizer_id == user.user_id)
+    )
 
 
-def format_workshop_response(db: Session, workshop: Workshop) -> Dict[str, Any]:
+def format_workshop_response(db: Session, workshop: Workshop, viewer: Optional[User] = None) -> Dict[str, Any]:
     stats = get_workshop_stats(db, workshop)
     return {
         "workshop_id": workshop.workshop_id,
@@ -49,19 +48,19 @@ def format_workshop_response(db: Session, workshop: Workshop) -> Dict[str, Any]:
         "title": workshop.title,
         "description": workshop.description,
         "location": workshop.location,
-        "start_at": _to_utc(workshop.start_at),
-        "end_at": _to_utc(workshop.end_at),
-        "registration_open_at": _to_utc(workshop.registration_open_at),
-        "registration_close_at": _to_utc(workshop.registration_close_at),
+        "start_at": to_utc(workshop.start_at),
+        "end_at": to_utc(workshop.end_at),
+        "registration_open_at": to_utc(workshop.registration_open_at),
+        "registration_close_at": to_utc(workshop.registration_close_at),
         "quota": workshop.quota,
-        "checkin_code": workshop.checkin_code,
-        "checkin_start_at": _to_utc(workshop.checkin_start_at),
-        "checkin_end_at": _to_utc(workshop.checkin_end_at),
+        "checkin_code": workshop.checkin_code if can_manage_workshop(viewer, workshop) else None,
+        "checkin_start_at": to_utc(workshop.checkin_start_at),
+        "checkin_end_at": to_utc(workshop.checkin_end_at),
         "status": workshop.status,
         "cancel_reason": workshop.cancel_reason,
         "rejection_reason": workshop.rejection_reason,
-        "created_at": _to_utc(workshop.created_at),
-        "updated_at": _to_utc(workshop.updated_at),
+        "created_at": to_utc(workshop.created_at),
+        "updated_at": to_utc(workshop.updated_at),
         "confirmed_count": stats["confirmed_count"],
         "waitlist_count": stats["waitlist_count"],
         "attended_count": stats["attended_count"],
@@ -79,6 +78,7 @@ def format_workshop_response(db: Session, workshop: Workshop) -> Dict[str, Any]:
     summary="UC-08: Xem danh sách Workshop",
 )
 def list_workshops(
+    response: Response,
     status_filter: Optional[str] = Query(None, alias="status", description="Lọc theo trạng thái: published, draft, pending, cancelled, completed"),
     search: Optional[str] = Query(None, description="Tìm kiếm theo tiêu đề hoặc địa điểm"),
     my_organized: bool = Query(False, description="Chỉ lấy Workshop do mình tổ chức (dành cho Organizer)"),
@@ -91,9 +91,12 @@ def list_workshops(
     - Organizer: có thể xem workshop do mình tổ chức hoặc tất cả.
     - Admin: xem toàn bộ workshop.
     """
+    response.headers["Cache-Control"] = "private, no-store"
+    if current_user is not None and current_user.status != "active":
+        current_user = None
     query = db.query(Workshop)
 
-    if my_organized and current_user:
+    if my_organized and current_user and current_user.role in ("organizer", "admin"):
         query = query.filter(Workshop.organizer_id == current_user.user_id)
         if status_filter:
             query = query.filter(Workshop.status == status_filter)
@@ -130,7 +133,7 @@ def list_workshops(
         query = query.filter((Workshop.title.ilike(kw)) | (Workshop.location.ilike(kw)))
 
     workshops = query.order_by(Workshop.start_at.desc()).all()
-    return [format_workshop_response(db, w) for w in workshops]
+    return [format_workshop_response(db, w, current_user) for w in workshops]
 
 
 @router.get(
@@ -140,6 +143,7 @@ def list_workshops(
 )
 def get_workshop_detail(
     workshop_id: int,
+    response: Response,
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_current_user),
 ):
@@ -148,16 +152,14 @@ def get_workshop_detail(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workshop không tồn tại.")
 
     # BR-07, BR-08, UC-08: Khách và Participant không được xem Workshop nháp hoặc đang chờ duyệt
-    if workshop.status in ["draft", "pending"]:
-        is_admin = current_user and current_user.role == "admin"
-        is_owner = current_user and current_user.role == "organizer" and workshop.organizer_id == current_user.user_id
-        if not (is_admin or is_owner):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Bạn không có quyền xem thông tin Workshop đang ở trạng thái Nháp hoặc Chờ duyệt.",
-            )
+    if workshop.status in ("draft", "pending") and not can_manage_workshop(current_user, workshop):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Bạn không có quyền xem thông tin Workshop đang ở trạng thái Nháp hoặc Chờ duyệt.",
+        )
 
-    data = format_workshop_response(db, workshop)
+    response.headers["Cache-Control"] = "private, no-store"
+    data = format_workshop_response(db, workshop, current_user)
     data["organizer"] = workshop.organizer
     return data
 
@@ -184,7 +186,7 @@ def create_new_workshop(
         organizer_id=current_user.user_id,
         ip_address=get_client_ip(request),
     )
-    return format_workshop_response(db, workshop)
+    return format_workshop_response(db, workshop, current_user)
 
 
 @router.put(
@@ -205,14 +207,15 @@ def edit_workshop(
     Bắt buộc kiểm tra quyền sở hữu workshop.organizer_id == current_user.user_id (Bỏ qua với Admin).
     Kiểm soát thay đổi Quota theo BR-12.
     """
-    updated = update_workshop(
-        db=db,
-        workshop=workshop,
-        update_in=update_in,
-        actor=current_user,
-        ip_address=get_client_ip(request),
-    )
-    return format_workshop_response(db, updated)
+    with registration_lock:
+        updated = update_workshop(
+            db=db,
+            workshop=workshop,
+            update_in=update_in,
+            actor=current_user,
+            ip_address=get_client_ip(request),
+        )
+    return format_workshop_response(db, updated, current_user)
 
 
 @router.post(
@@ -237,7 +240,7 @@ def submit_workshop(
         actor=current_user,
         ip_address=get_client_ip(request),
     )
-    return format_workshop_response(db, submitted)
+    return format_workshop_response(db, submitted, current_user)
 
 
 @router.post(
@@ -269,7 +272,7 @@ def review_workshop_endpoint(
         admin_user=current_admin,
         ip_address=get_client_ip(request),
     )
-    return format_workshop_response(db, reviewed)
+    return format_workshop_response(db, reviewed, current_admin)
 
 
 @router.post(
@@ -291,11 +294,12 @@ def cancel_workshop_endpoint(
     - Admin cưỡng chế hủy sự kiện (bỏ qua check ownership) -> Ghi Audit Log FORCE_CANCEL_BY_ADMIN.
     - BR-13 Cascading: Tự động hủy toàn bộ Registrations liên quan.
     """
-    cancelled = cancel_workshop(
-        db=db,
-        workshop=workshop,
-        cancel_reason=cancel_in.cancel_reason,
-        actor=current_user,
-        ip_address=get_client_ip(request),
-    )
-    return format_workshop_response(db, cancelled)
+    with registration_lock:
+        cancelled = cancel_workshop(
+            db=db,
+            workshop=workshop,
+            cancel_reason=cancel_in.cancel_reason,
+            actor=current_user,
+            ip_address=get_client_ip(request),
+        )
+    return format_workshop_response(db, cancelled, current_user)

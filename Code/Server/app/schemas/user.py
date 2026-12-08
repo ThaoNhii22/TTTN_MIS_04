@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Optional
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr
 
 
 class UserBase(BaseModel):
@@ -30,6 +30,21 @@ class UserResponse(UserBase):
     updated_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class ProfileUpdate(BaseModel):
+    full_name: str
+    email: Optional[EmailStr] = None
+    current_password: Optional[SecretStr] = None
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class PasswordChange(BaseModel):
+    current_password: SecretStr
+    new_password: SecretStr
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class LoginRequest(BaseModel):

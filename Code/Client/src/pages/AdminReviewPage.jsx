@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import ChristmasOrnament from '../components/ChristmasOrnament';
+import ChristmasSnowcap from '../components/ChristmasSnowcap';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import Modal from '../components/ui/Modal';
 import { useToast } from '../context/useToast';
@@ -38,11 +40,7 @@ function AdminReviewPage() {
         }
         const data = await getWorkshops(params);
         if (!ignore) {
-          // Lọc bỏ các workshop test (tiêu đề bắt đầu bằng "TEST")
-          const filtered = data.filter(
-            (w) => !w.title?.trim().toUpperCase().match(/^(TEST|Exception Test|Functional Test|Workshop Test|CONCURRENCY)/i)
-          );
-          setWorkshops(filtered);
+          setWorkshops(data);
         }
       } catch (err) {
         console.error('Error fetching workshops for review:', err);
@@ -119,9 +117,13 @@ function AdminReviewPage() {
 
   return (
     <section className="admin-review-page">
-      <div className="home-page__header">
+      <div className="home-page__header christmas-banner">
+        <ChristmasSnowcap />
         <div>
-          <h1>Xét duyệt và Kiểm soát Workshop</h1>
+          <div className="christmas-banner__title">
+            <h1>Xét duyệt và Kiểm soát Workshop</h1>
+            <ChristmasOrnament name="star" label="Lắc sao Giáng Sinh" />
+          </div>
           <p className="home-page__subtitle">
             Kiểm duyệt các Workshop do Ban tổ chức gửi lên trước khi công bố ra toàn hệ thống.
           </p>
@@ -158,10 +160,10 @@ function AdminReviewPage() {
           <p>Hiện không có sự kiện nào trong danh mục này.</p>
         </div>
       ) : (
-        <div className="admin-table-wrapper" style={{ background: '#fff', borderRadius: '12px', border: '1px solid #ebdcd5', overflow: 'hidden' }}>
+        <div className="admin-table-wrapper" style={{ background: '#fff', borderRadius: '12px', border: '1px solid var(--border)', overflow: 'hidden' }}>
           <table className="custom-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
-              <tr style={{ background: '#fbf4f0', textAlign: 'left', borderBottom: '1px solid #ebdcd5' }}>
+              <tr style={{ background: 'var(--surface-soft)', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
                 <th style={{ padding: '14px 16px' }}>Workshop</th>
                 <th style={{ padding: '14px 16px' }}>Trạng thái</th>
                 <th style={{ padding: '14px 16px' }}>Thời gian sự kiện</th>
@@ -171,17 +173,17 @@ function AdminReviewPage() {
             </thead>
             <tbody>
               {workshops.map((w) => (
-                <tr key={w.workshop_id} style={{ borderBottom: '1px solid #f2e6e0' }}>
+                <tr key={w.workshop_id} style={{ borderBottom: '1px solid var(--border)' }}>
                   <td style={{ padding: '14px 16px' }}>
                     <strong>
                       <Link to={`/workshops/${w.workshop_id}`} style={{ color: 'inherit', textDecoration: 'none' }}>
                         {w.title}
                       </Link>
                     </strong>
-                    <p style={{ fontSize: '13px', color: '#7a5b50', margin: '4px 0 0' }}>
+                    <p style={{ fontSize: '13px', color: 'var(--muted)', margin: '4px 0 0' }}>
                       {w.description?.slice(0, 100)}...
                     </p>
-                    <div style={{ fontSize: '12px', color: '#886255', marginTop: '4px' }}>
+                    <div style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '4px' }}>
                       Địa điểm: {w.location}
                     </div>
                   </td>

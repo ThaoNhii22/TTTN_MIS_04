@@ -15,6 +15,7 @@ import AdminUsersPage from '../pages/AdminUsersPage';
 import DashboardPage from '../pages/DashboardPage';
 import AuditLogsPage from '../pages/AuditLogsPage';
 import ForbiddenPage from '../pages/ForbiddenPage';
+import ProfilePage from '../pages/ProfilePage';
 
 function AppRouter() {
   return (
@@ -31,13 +32,14 @@ function AppRouter() {
             <Route path="/" element={<HomePage />} />
             <Route path="/workshops" element={<WorkshopPage />} />
             <Route path="/workshops/:id" element={<WorkshopDetailPage />} />
+            <Route path="/check-in" element={<CheckInPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
           </Route>
 
           {/* Participant Only Routes */}
           <Route element={<ProtectedRoute allowedRoles={['participant']} />}>
             <Route path="/my-tickets" element={<MyTicketsPage />} />
             <Route path="/waitlist" element={<WaitlistPage />} />
-            <Route path="/check-in" element={<CheckInPage />} />
           </Route>
 
           {/* Organizer & Admin Routes */}

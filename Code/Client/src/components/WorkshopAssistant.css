@@ -1,0 +1,19 @@
+.ws-assistant { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); z-index: 35; display: grid; justify-items: end; gap: 8px; color: #482334; }
+.ws-assistant__trigger { width: 56px; height: 56px; display: grid; place-items: center; padding: 0; border: 2px solid #e9c88f; border-radius: 50%; background: #70263e; box-shadow: 0 5px 18px #54213d45; cursor: pointer; }
+.ws-assistant__trigger:hover svg { rotate: -6deg; }
+.ws-assistant__panel { display: flex; flex-direction: column; width: min(370px, calc(100vw - 28px)); max-height: min(560px, calc(100dvh - 92px)); background: #fffcf7; border: 1px solid #d9b8bd; border-radius: 18px; box-shadow: 0 12px 42px #48233438; overflow: hidden; }
+.ws-assistant__panel header { display: flex; align-items: center; justify-content: space-between; padding: .85rem 1rem; background: #68243c; color: #fff4da; }
+.ws-assistant__panel h2 { margin: 0; color: inherit; font-size: 1.4rem; }
+.ws-assistant__panel button { font: inherit; cursor: pointer; }
+.ws-assistant__panel header button { color: inherit; background: transparent; border: 0; font-size: 1.5rem; }
+.ws-assistant__context { padding: .7rem 1rem; background: #f6e9e6; font-size: .88rem; }
+.ws-assistant__context label { display: grid; gap: .2rem; }
+.ws-assistant__context select, .ws-assistant__panel input { min-width: 0; width: 100%; font: inherit; padding: .45rem; border: 1px solid #d8bfc3; border-radius: 8px; }
+.ws-assistant__thread { overflow: auto; padding: .8rem; min-height: 0; overscroll-behavior: contain; }
+.ws-assistant__suggestion { border-radius: .7rem; padding: .5rem; background: #fff; border: 1px solid #cda9af; color: #792744; }
+.ws-assistant__bubble { padding: .65rem .8rem; margin: .6rem 0; border-radius: .85rem; background: #f3e8da; white-space: pre-line; line-height: 1.55; overflow-wrap: anywhere; }
+.ws-assistant__bubble b { display: block; font-size: .77rem; }
+.ws-assistant__bubble--user { margin-left: 1.5rem; background: #f4dfe6; }
+.ws-assistant__panel form { display: flex; gap: .4rem; padding: .7rem; border-top: 1px solid #eedbda; }
+.ws-assistant__panel form button { background: #732940; color: white; border: 0; border-radius: .6rem; padding: .4rem .8rem; }
+.ws-assistant__panel button:disabled { opacity: .6; }

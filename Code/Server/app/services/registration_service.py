@@ -1,5 +1,4 @@
-from datetime import datetime, timedelta, timezone
-import threading
+from datetime import timedelta
 from typing import Any, Dict, List, Optional
 from fastapi import HTTPException, status
 from sqlalchemy import func
@@ -11,10 +10,7 @@ from app.core.datetime_utils import get_now, is_within_window
 from app.models.registration import Registration
 from app.models.user import User
 from app.models.workshop import Workshop
-from app.services.workshop_service import get_workshop_stats, promote_waitlist_entries
-
-# Khóa đồng bộ bảo vệ chống Race Condition ở cấp ứng dụng (bổ trợ cho with_for_update trên MySQL/InnoDB)
-_registration_lock = threading.Lock()
+from app.services.workshop_service import lock_workshop, promote_waitlist_entries, registration_lock
 
 
 def format_qr_payload(workshop_id: int, registration_id: int, user_email: str) -> str:
@@ -23,10 +19,7 @@ def format_qr_payload(workshop_id: int, registration_id: int, user_email: str) -
 
 def check_is_cancellable(workshop: Workshop) -> bool:
     cutoff_time = workshop.start_at - timedelta(hours=24)  # BR-11 Mặc định trước 24h
-    now_local = datetime.now()
-    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
-    # Hợp lệ nếu theo giờ Local hoặc UTC đều chưa quá cutoff
-    return bool(now_local < cutoff_time or now_utc < cutoff_time)
+    return get_now() < cutoff_time
 
 
 def register_for_workshop(
@@ -43,7 +36,7 @@ def register_for_workshop(
             detail="Chỉ tài khoản Người tham gia (Participant) mới có quyền đăng ký workshop.",
         )
 
-    with _registration_lock:
+    with registration_lock:
         return _register_for_workshop_impl(
             db=db,
             workshop_id=workshop_id,
@@ -60,12 +53,7 @@ def _register_for_workshop_impl(
     accept_waitlist: bool = True,
     ip_address: Optional[str] = None,
 ) -> Registration:
-    workshop = (
-        db.query(Workshop)
-        .filter(Workshop.workshop_id == workshop_id)
-        .with_for_update()  # Row-lock Workshop để ngăn race condition khi nhiều người đăng ký đồng thời
-        .first()
-    )
+    workshop = lock_workshop(db, workshop_id)
     if not workshop:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -80,37 +68,35 @@ def _register_for_workshop_impl(
         )
 
     # Kiểm tra workshop đã kết thúc (end_at đã qua) — áp dụng kể cả khi status vẫn là published
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    now = get_now()
     if now >= workshop.end_at:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Sự kiện đã kết thúc, không thể đăng ký hay vào hàng đợi.",
         )
 
-    # BR-15: Kiểm tra khung thời gian mở/đóng đăng ký (hỗ trợ cả Local Time và UTC)
+    # BR-15: Kiểm tra khung thời gian mở/đóng đăng ký theo UTC
     reg_end = workshop.registration_close_at or workshop.start_at
-    is_valid_reg_time, is_early, is_late = is_within_window(
+    _, is_early, is_late = is_within_window(
         workshop.registration_open_at,
         reg_end,
     )
     if is_early and workshop.registration_open_at:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Cổng đăng ký chưa mở (mở lúc {workshop.registration_open_at.strftime('%H:%M %d/%m/%Y')}) theo quy tắc BR-15.",
+            detail=f"Cổng đăng ký chưa mở (mở lúc {workshop.registration_open_at.strftime('%H:%M %d/%m/%Y')} UTC) theo quy tắc BR-15.",
         )
     if is_late:
         if workshop.registration_close_at:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Sự kiện đã đóng cổng đăng ký lúc {workshop.registration_close_at.strftime('%H:%M %d/%m/%Y')} (BR-15).",
+                detail=f"Sự kiện đã đóng cổng đăng ký lúc {workshop.registration_close_at.strftime('%H:%M %d/%m/%Y')} UTC (BR-15).",
             )
         else:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Sự kiện đã bắt đầu, không thể đăng ký thêm (BR-08).",
             )
-
-    now = get_now()
 
     # BR-01: Chống đăng ký trùng (1 email/user = 1 vé)
     existing_reg = (
@@ -242,13 +228,31 @@ def cancel_registration_by_user(
     current_user: User,
     ip_address: Optional[str] = None,
 ) -> Registration:
+    with registration_lock:
+        return _cancel_registration_by_user(db, registration_id, cancel_reason, current_user, ip_address)
+
+
+def _cancel_registration_by_user(
+    db: Session,
+    registration_id: int,
+    cancel_reason: Optional[str],
+    current_user: User,
+    ip_address: Optional[str],
+) -> Registration:
+    workshop_id = (
+        db.query(Registration.workshop_id)
+        .filter(Registration.registration_id == registration_id)
+        .scalar()
+    )
+    # Dùng cùng thứ tự khóa, workshop trước vé, như luồng đăng ký.
+    workshop = lock_workshop(db, workshop_id) if workshop_id is not None else None
     reg = (
         db.query(Registration)
         .filter(Registration.registration_id == registration_id)
         .with_for_update()
         .first()
     )
-    if not reg:
+    if not reg or not workshop:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Không tìm thấy thông tin đăng ký.",
@@ -267,7 +271,6 @@ def cancel_registration_by_user(
             detail=f"Không thể hủy lượt đăng ký ở trạng thái '{reg.status}'.",
         )
 
-    workshop = reg.workshop
     now = get_now()
 
     # BR-11: Kiểm soát hạn chót hủy vé (Cutoff time)
@@ -286,13 +289,6 @@ def cancel_registration_by_user(
     setattr(reg, "waitlist_position", None)
 
     try:
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
-
-    # BR-10: Ghi Audit Log hủy
-    try:
         log_audit_action(
             db=db,
             actor_id=getattr(current_user, "user_id"),
@@ -303,37 +299,25 @@ def cancel_registration_by_user(
             new_value={"status": "cancelled", "cancel_reason": reg.cancel_reason},
             ip_address=ip_address,
         )
+        if old_status == "confirmed":
+            promote_waitlist_entries(db, workshop.workshop_id, 1, current_user.user_id, ip_address)
+        else:
+            remaining_waitlist = (
+                db.query(Registration)
+                .filter(
+                    Registration.workshop_id == workshop.workshop_id,
+                    Registration.status == "waitlist",
+                )
+                .with_for_update()
+                .order_by(Registration.waitlist_position.asc(), Registration.registered_at.asc())
+                .all()
+            )
+            for idx, rem_reg in enumerate(remaining_waitlist, start=1):
+                setattr(rem_reg, "waitlist_position", idx)
         db.commit()
     except Exception:
         db.rollback()
-
-    # BR-03: Nếu vé bị hủy là confirmed -> Tự động đôn người đứng đầu trong Waitlist
-    if old_status == "confirmed":
-        promote_waitlist_entries(
-            db=db,
-            workshop_id=getattr(workshop, "workshop_id"),
-            available_slots=1,
-            actor_id=getattr(current_user, "user_id"),
-            ip_address=ip_address,
-        )
-    elif old_status == "waitlist":
-        # Đánh lại số thứ tự cho các người còn lại trong Waitlist
-        remaining_waitlist = (
-            db.query(Registration)
-            .filter(
-                Registration.workshop_id == workshop.workshop_id,
-                Registration.status == "waitlist",
-            )
-            .with_for_update()
-            .order_by(Registration.waitlist_position.asc(), Registration.registered_at.asc())
-            .all()
-        )
-        for idx, rem_reg in enumerate(remaining_waitlist, start=1):
-            setattr(rem_reg, "waitlist_position", idx)
-        try:
-            db.commit()
-        except Exception:
-            db.rollback()
+        raise
 
     db.refresh(reg)
     return reg

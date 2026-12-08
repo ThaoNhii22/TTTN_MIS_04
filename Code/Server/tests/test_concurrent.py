@@ -81,7 +81,7 @@ def create_and_publish_workshop(quota: int, title_suffix: str = "") -> int:
             "end_at": (now + timedelta(days=3, hours=2)).isoformat(),
             "quota": quota,
             "checkin_start_at": (now + timedelta(days=3, minutes=-15)).isoformat(),
-            "checkin_end_at": (now + timedelta(days=3, hours=2, minutes=15)).isoformat(),
+            "checkin_end_at": (now + timedelta(days=3, hours=2)).isoformat(),
         },
     )
     assert res.status_code == 201, f"Create workshop failed: {res.text}"
@@ -227,7 +227,7 @@ class TestConcurrentCheckin:
                 "end_at": (now + timedelta(hours=3)).isoformat(),
                 "quota": 10,
                 "checkin_start_at": (now - timedelta(minutes=5)).isoformat(),  # Đang mở
-                "checkin_end_at": (now + timedelta(hours=4)).isoformat(),
+                "checkin_end_at": (now + timedelta(hours=3)).isoformat(),
             },
         )
         assert res_ws.status_code == 201
@@ -324,7 +324,7 @@ class TestConcurrentCancelAndPromote:
                 "end_at": (now + timedelta(days=5, hours=2)).isoformat(),
                 "quota": 2,
                 "checkin_start_at": (now + timedelta(days=5, minutes=-15)).isoformat(),
-                "checkin_end_at": (now + timedelta(days=5, hours=2, minutes=15)).isoformat(),
+                "checkin_end_at": (now + timedelta(days=5, hours=2)).isoformat(),
             },
         )
         assert res_ws.status_code == 201

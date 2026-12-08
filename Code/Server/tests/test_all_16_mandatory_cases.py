@@ -261,7 +261,19 @@ class TestMandatory16Cases:
         db.add(reg_a)
         db.commit()
         ws_id = ws.workshop_id
+        reg_id = reg_a.registration_id
         db.close()
+
+        ticket = client.get("/api/v1/registrations/my", headers=auth_header(tokens["participant_a"]))
+        assert ticket.status_code == 200, ticket.text
+        qr_payload = next(item["qr_payload"] for item in ticket.json() if item["registration_id"] == reg_id)
+        for payload in ({"registration_id": reg_id}, {"qr_payload": qr_payload}):
+            response = client.post(
+                "/api/v1/attendance/check-in",
+                headers=auth_header(tokens["participant_a"]),
+                json={"workshop_id": ws_id, "checkin_method": "qr", **payload},
+            )
+            assert response.status_code == 403, response.text
 
         res = client.post(
             "/api/v1/attendance/check-in",
@@ -429,8 +441,11 @@ class TestMandatory16Cases:
         assert res.status_code == 403
 
     # TEST 12: Admin approve Workshop => SUCCESS (200)
-    def test_12_admin_approve_workshop_success(self, tokens):
-        now = datetime.now(timezone.utc).replace(tzinfo=None)
+    def test_12_admin_approve_workshop_success(self, tokens, monkeypatch):
+        from app.services import workshop_service
+
+        now = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=900_000)
+        monkeypatch.setattr(workshop_service, "get_now", lambda: now)
         db = SessionLocal()
         ws = Workshop(
             organizer_id=2,
@@ -459,7 +474,8 @@ class TestMandatory16Cases:
         assert res.status_code == 200
         data = res.json()
         assert data["status"] == "published"
-        assert data["registration_open_at"] is not None
+        opened_at = datetime.fromisoformat(data["registration_open_at"].replace("Z", "+00:00"))
+        assert opened_at == now.replace(tzinfo=timezone.utc, microsecond=0)
 
     # TEST 13: Admin tự khóa chính mình => FAIL (400)
     def test_13_admin_locks_self_fails(self, tokens):

@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_client_ip, get_current_user, require_roles, verify_workshop_organizer_or_admin
+from app.core.datetime_utils import to_utc
 from app.models.attendance import Attendance
 from app.models.registration import Registration
 from app.models.user import User
@@ -22,7 +23,7 @@ def format_attendance_response(att: Attendance) -> Dict[str, Any]:
     return {
         "attendance_id": att.attendance_id,
         "registration_id": att.registration_id,
-        "checkin_at": att.checkin_at,
+        "checkin_at": to_utc(att.checkin_at),
         "checkin_method": att.checkin_method,
         "workshop_id": workshop.workshop_id if workshop else None,
         "workshop_title": workshop.title if workshop else None,

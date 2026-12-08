@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import ChristmasOrnament from '../components/ChristmasOrnament';
+import ChristmasSnowcap from '../components/ChristmasSnowcap';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import Modal from '../components/ui/Modal';
 import { useToast } from '../context/useToast';
@@ -116,9 +118,13 @@ function AdminUsersPage() {
 
   return (
     <section className="admin-users-page">
-      <div className="home-page__header">
+      <div className="home-page__header christmas-banner">
+        <ChristmasSnowcap />
         <div>
-          <h1>Quản lý Tài khoản và Phân quyền</h1>
+          <div className="christmas-banner__title">
+            <h1>Quản lý Tài khoản và Phân quyền</h1>
+            <ChristmasOrnament name="hat" label="Lắc nón Noel" />
+          </div>
           <p className="home-page__subtitle">
             Cấp tài khoản nội bộ, phân quyền vai trò và kiểm soát trạng thái hoạt động.
           </p>
@@ -171,10 +177,10 @@ function AdminUsersPage() {
           <p>Hãy thử thay đổi tiêu chí tìm kiếm hoặc xóa bộ lọc.</p>
         </div>
       ) : (
-        <div className="admin-table-wrapper" style={{ background: '#fff', borderRadius: '12px', border: '1px solid #ebdcd5', overflow: 'hidden' }}>
+        <div className="admin-table-wrapper" style={{ background: '#fff', borderRadius: '12px', border: '1px solid var(--border)', overflow: 'hidden' }}>
           <table className="custom-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
-              <tr style={{ background: '#fbf4f0', textAlign: 'left', borderBottom: '1px solid #ebdcd5' }}>
+              <tr style={{ background: 'var(--surface-soft)', textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
                 <th style={{ padding: '14px 16px' }}>Họ và tên</th>
                 <th style={{ padding: '14px 16px' }}>Email đăng nhập</th>
                 <th style={{ padding: '14px 16px' }}>Vai trò</th>
@@ -185,10 +191,10 @@ function AdminUsersPage() {
             </thead>
             <tbody>
               {users.map((u) => (
-                <tr key={u.user_id} style={{ borderBottom: '1px solid #f2e6e0' }}>
+                <tr key={u.user_id} style={{ borderBottom: '1px solid var(--border)' }}>
                   <td style={{ padding: '14px 16px' }}>
                     <strong>{u.full_name}</strong>
-                    <div style={{ fontSize: '11px', color: '#886255' }}>ID: USR-{u.user_id}</div>
+                    <div style={{ fontSize: '11px', color: 'var(--muted)' }}>ID: USR-{u.user_id}</div>
                   </td>
 
                   <td style={{ padding: '14px 16px' }}>{u.email}</td>

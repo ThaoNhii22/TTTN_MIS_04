@@ -1,9 +1,23 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import ChristmasOrnament from '../components/ChristmasOrnament';
+import ChristmasSnowcap from '../components/ChristmasSnowcap';
+import TicketQr from '../components/TicketQr';
 import Modal from '../components/ui/Modal';
 import { useToast } from '../context/useToast';
 import { cancelRegistration, getMyRegistrations } from '../services/registrationService';
 import { submitSurvey } from '../services/surveyService';
+import { formatDateTime } from '../utils/dateUtils';
+import './MyTicketsPage.css';
+
+const ticketFilters = [
+  { key: 'all', label: 'Tất cả' },
+  { key: 'confirmed', label: 'Vé chính thức' },
+  { key: 'waitlist', label: 'Hàng đợi' },
+  { key: 'attended', label: 'Đã tham dự' },
+  { key: 'cancelled', label: 'Đã hủy' },
+];
+const statusLabels = Object.fromEntries(ticketFilters.map(({ key, label }) => [key, label]));
 
 function MyTicketsPage() {
   const toast = useToast();
@@ -96,44 +110,42 @@ function MyTicketsPage() {
     }
   };
 
-  const filteredTickets = registrations.filter((r) => {
-    if (selectedFilter === 'confirmed') return r.status === 'confirmed';
-    if (selectedFilter === 'waitlist') return r.status === 'waitlist';
-    if (selectedFilter === 'attended') return r.status === 'attended';
-    if (selectedFilter === 'cancelled') return r.status === 'cancelled';
-    return true;
-  });
+  const ticketCounts = registrations.reduce((counts, ticket) => {
+    counts[ticket.status] = (counts[ticket.status] ?? 0) + 1;
+    return counts;
+  }, { all: registrations.length });
+  const filteredTickets = selectedFilter === 'all'
+    ? registrations
+    : registrations.filter((ticket) => ticket.status === selectedFilter);
 
   return (
     <section className="my-tickets-page">
-      <div className="home-page__header">
+      <header className="home-page__header christmas-banner tickets-hero">
+        <ChristmasSnowcap />
         <div>
-          <h1>Vé và Lịch sử Đăng ký của bạn</h1>
+          <div className="christmas-banner__title">
+            <h1>Vé của tôi</h1>
+            <ChristmasOrnament name="stocking" label="Lắc tất Giáng Sinh" />
+          </div>
           <p className="home-page__subtitle">
-            Xem danh sách vé tham gia, vị trí hàng đợi và gửi khảo sát đánh giá sau khi hoàn thành.
+            Xem vé tham dự, theo dõi hàng đợi và đánh giá workshop sau sự kiện.
           </p>
         </div>
         <Link to="/workshops" className="home-page__primary-button">
-          + Khám phá thêm Workshop
+          Khám phá Workshop <span aria-hidden="true">→</span>
         </Link>
-      </div>
+      </header>
 
-      {/* Filter Tabs */}
-      <div className="filter-tabs" style={{ display: 'flex', gap: '8px', marginBottom: '24px', flexWrap: 'wrap' }}>
-        {[
-          { key: 'all', label: 'Tất cả' },
-          { key: 'confirmed', label: 'Vé chính thức' },
-          { key: 'waitlist', label: 'Hàng đợi' },
-          { key: 'attended', label: 'Đã tham dự' },
-          { key: 'cancelled', label: 'Đã hủy' },
-        ].map((tab) => (
+      <div className="tickets-filter" role="group" aria-label="Lọc theo trạng thái vé">
+        {ticketFilters.map((tab) => (
           <button
             key={tab.key}
             type="button"
-            className={`tab-btn ${selectedFilter === tab.key ? 'active' : ''}`}
+            aria-pressed={selectedFilter === tab.key}
             onClick={() => setSelectedFilter(tab.key)}
           >
             {tab.label}
+            {!loading && <span>{ticketCounts[tab.key] ?? 0}</span>}
           </button>
         ))}
       </div>
@@ -153,38 +165,35 @@ function MyTicketsPage() {
           </Link>
         </div>
       ) : (
-        <div className="tickets-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '20px' }}>
+        <div className="tickets-list">
           {filteredTickets.map((t) => (
-            <div className="ticket-card" key={t.registration_id}>
-              <div className="ticket-card__header">
-                <span className={`status-tag status-tag--${t.status}`}>
-                  {t.status === 'confirmed' && 'Vé chính thức'}
-                  {t.status === 'waitlist' && `Hàng đợi #${t.waitlist_position}`}
-                  {t.status === 'attended' && 'Đã tham dự'}
-                  {t.status === 'cancelled' && 'Đã hủy'}
-                </span>
-                <small style={{ color: '#886255' }}>REG-{t.registration_id}</small>
-              </div>
-
-              <div className="ticket-card__body">
+            <article className={`my-ticket my-ticket--${t.status}`} key={t.registration_id}>
+              <div className="my-ticket__body">
+                <div className="my-ticket__header">
+                  <span className={`status-tag status-tag--${t.status}`}>
+                    {t.status === 'waitlist' && t.waitlist_position != null
+                      ? `Hàng đợi #${t.waitlist_position}`
+                      : statusLabels[t.status] ?? t.status}
+                  </span>
+                  <span className="my-ticket__reference">REG-{t.registration_id}</span>
+                </div>
                 <h3>
-                  <Link to={`/workshops/${t.workshop_id}`} style={{ color: 'inherit', textDecoration: 'none' }}>
+                  <Link to={`/workshops/${t.workshop_id}`}>
                     {t.workshop_title}
                   </Link>
                 </h3>
 
-                <div className="ticket-meta" style={{ margin: '12px 0', fontSize: '13px', color: '#6d4336' }}>
-                  <p>🕒 <strong>Thời gian:</strong> {new Date(t.workshop_start_at).toLocaleString('vi-VN')}</p>
-                  <p>📍 <strong>Địa điểm:</strong> {t.workshop_location}</p>
-                  <p>📅 <strong>Đăng ký lúc:</strong> {new Date(t.registered_at).toLocaleString('vi-VN')}</p>
-                </div>
+                <dl className="my-ticket__details">
+                  <div><dt>Thời gian</dt><dd>{formatDateTime(t.workshop_start_at, false)}</dd></div>
+                  <div><dt>Địa điểm</dt><dd>{t.workshop_location || 'Chưa cập nhật'}</dd></div>
+                  <div><dt>Đăng ký lúc</dt><dd>{formatDateTime(t.registered_at, false)}</dd></div>
+                </dl>
 
-                <div className="ticket-actions" style={{ marginTop: '16px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <div className="my-ticket__actions">
                   {t.is_cancellable && (
                     <button
                       type="button"
                       className="btn-danger-outline"
-                      style={{ fontSize: '12px', padding: '6px 12px' }}
                       onClick={() => {
                         setSelectedReg(t);
                         setCancelReason('Bận việc cá nhân đột xuất');
@@ -199,7 +208,6 @@ function MyTicketsPage() {
                     <button
                       type="button"
                       className="home-page__primary-button"
-                      style={{ fontSize: '12px', padding: '6px 12px' }}
                       onClick={() => {
                         setSelectedReg(t);
                         setShowSurveyModal(true);
@@ -212,13 +220,18 @@ function MyTicketsPage() {
                   <Link
                     to={`/workshops/${t.workshop_id}`}
                     className="btn-secondary"
-                    style={{ fontSize: '12px', padding: '6px 12px', textDecoration: 'none' }}
                   >
                     Xem chi tiết
                   </Link>
                 </div>
               </div>
-            </div>
+              {t.qr_payload && (
+                <div className="my-ticket__qr">
+                  <p>Mã QR điểm danh</p>
+                  <TicketQr payload={t.qr_payload} />
+                </div>
+              )}
+            </article>
           ))}
         </div>
       )}
@@ -311,7 +324,7 @@ function MyTicketsPage() {
                   ★
                 </button>
               ))}
-              <span style={{ marginLeft: '10px', fontWeight: 'bold', color: '#c2410c' }}>{surveyRating}/5 sao</span>
+              <span style={{ marginLeft: '10px', fontWeight: 'bold', color: 'var(--berry)' }}>{surveyRating}/5 sao</span>
             </div>
           </div>
 
